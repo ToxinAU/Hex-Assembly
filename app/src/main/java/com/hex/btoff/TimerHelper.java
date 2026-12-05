@@ -28,6 +28,8 @@ public final class TimerHelper {
                 .putLong("total_ms", minutes * 60_000L)
                 .putInt("target", target)
                 .putString("custom_label", customLabel == null ? "" : customLabel)
+                .remove("waiting_since")
+                .remove("idle_polls")
                 .apply();
         NotificationHelper.showRunning(c);
     }
@@ -50,8 +52,19 @@ public final class TimerHelper {
     public static void cancel(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         am.cancel(pending(c));
-        prefs(c).edit().remove("trigger").apply();
+        prefs(c).edit().remove("trigger").remove("waiting_since").remove("idle_polls").apply();
         NotificationHelper.cancelRunning(c);
+    }
+
+    /** Schedules the receiver to run again at the given time (used for sleep-mode polling). */
+    public static void scheduleAt(Context c, long atMillis) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending(c));
+    }
+
+    /** True while sleep mode is waiting for audio to stop. */
+    public static boolean isWaiting(Context c) {
+        return prefs(c).getLong("waiting_since", 0) > 0;
     }
 
     /** Returns the trigger time in millis, or 0 when no timer is running. */

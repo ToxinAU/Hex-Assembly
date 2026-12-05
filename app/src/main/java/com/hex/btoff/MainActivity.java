@@ -19,6 +19,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -242,6 +243,24 @@ public class MainActivity extends Activity {
         controls.addView(minutesInput, lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 12));
 
+        // Sleep mode
+        LinearLayout sleepRow = new LinearLayout(this);
+        sleepRow.setOrientation(LinearLayout.HORIZONTAL);
+        sleepRow.setGravity(Gravity.CENTER_VERTICAL);
+        sleepRow.setBackground(shape(color(R.color.surface), 14));
+        sleepRow.setPadding(dp(16), dp(8), dp(12), dp(8));
+        TextView sleepLabel = label("Sleep mode: wait for audio to stop",
+                15, R.color.text, "sans-serif");
+        sleepRow.addView(sleepLabel, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch sleepSwitch = new Switch(this);
+        sleepSwitch.setChecked(prefs.getBoolean("sleep_mode", false));
+        sleepSwitch.setOnCheckedChangeListener((b, on) ->
+                prefs.edit().putBoolean("sleep_mode", on).apply());
+        sleepRow.addView(sleepSwitch);
+        controls.addView(sleepRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+
         // Advanced
         customLabel = new EditText(this);
         customLabel.setId(1002);
@@ -309,7 +328,7 @@ public class MainActivity extends Activity {
     // ---------- actions ----------
 
     private void onPrimary() {
-        if (TimerHelper.triggerAt(this) > 0) {
+        if (TimerHelper.triggerAt(this) > 0 || TimerHelper.isWaiting(this)) {
             TimerHelper.cancel(this);
         } else {
             String text = minutesInput.getText().toString().trim();
@@ -332,6 +351,7 @@ public class MainActivity extends Activity {
     private void refresh() {
         long trigger = TimerHelper.triggerAt(this);
         boolean running = trigger > 0;
+        boolean waiting = TimerHelper.isWaiting(this);
 
         if (running) {
             long left = trigger - System.currentTimeMillis();
@@ -342,15 +362,20 @@ public class MainActivity extends Activity {
                     ? String.format("%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
                     : String.format("%02d:%02d", s / 60, s % 60));
             subText.setText("Turns off " + Targets.NAMES[prefs.getInt("target", 0)]);
+        } else if (waiting) {
+            ring.setProgress(0);
+            timeText.setText("Waiting");
+            subText.setText("for audio to stop");
         } else {
             ring.setProgress(0);
             timeText.setText("Ready");
             subText.setText(Targets.NAMES[target] + " timer");
         }
 
-        primary.setText(running ? "Cancel timer" : "Start timer");
-        primary.setTextColor(color(running ? R.color.danger : R.color.accent_text));
-        primary.setBackground(running
+        boolean active = running || waiting;
+        primary.setText(active ? "Cancel timer" : "Start timer");
+        primary.setTextColor(color(active ? R.color.danger : R.color.accent_text));
+        primary.setBackground(active
                 ? shape(color(R.color.surface), 16)
                 : shape(color(R.color.accent), 16));
 

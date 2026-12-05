@@ -15,7 +15,7 @@ public class TimerTileService extends TileService {
     @Override
     public void onClick() {
         SharedPreferences p = getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
-        if (TimerHelper.triggerAt(this) > 0) {
+        if (TimerHelper.triggerAt(this) > 0 || TimerHelper.isWaiting(this)) {
             TimerHelper.cancel(this);
         } else {
             TimerHelper.start(this,
@@ -35,7 +35,10 @@ public class TimerTileService extends TileService {
         long trigger = TimerHelper.triggerAt(this);
 
         tile.setLabel(Targets.NAMES[target] + " off");
-        if (trigger > 0) {
+        if (TimerHelper.isWaiting(this)) {
+            tile.setState(Tile.STATE_ACTIVE);
+            tile.setSubtitle("Waiting for audio");
+        } else if (trigger > 0) {
             long mins = Math.max(1, (trigger - System.currentTimeMillis() + 59_999) / 60_000);
             tile.setState(Tile.STATE_ACTIVE);
             tile.setSubtitle(mins + " min left");

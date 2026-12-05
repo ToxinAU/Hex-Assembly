@@ -60,6 +60,22 @@ public final class NotificationHelper {
         init(c).notify(ID_RUN, n);
     }
 
+    @SuppressWarnings("deprecation")
+    public static void showWaiting(Context c) {
+        SharedPreferences p = c.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
+        String name = Targets.NAMES[p.getInt("target", Targets.BLUETOOTH)];
+        Notification n = new Notification.Builder(c, CH_RUN)
+                .setSmallIcon(R.drawable.ic_tile)
+                .setContentTitle("Waiting for audio to stop")
+                .setContentText(name + " will turn off when playback ends")
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(openApp(c))
+                .addAction(0, "Cancel", action(c, NotifActionReceiver.ACTION_CANCEL, 11))
+                .build();
+        init(c).notify(ID_RUN, n);
+    }
+
     public static void cancelRunning(Context c) {
         init(c).cancel(ID_RUN);
     }

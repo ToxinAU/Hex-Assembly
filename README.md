@@ -16,6 +16,11 @@ Quick Settings tile (the phone must be unlocked for that).
 - Android Studio: open the folder and run.
 - GitHub: every push to `main` builds an APK (Actions tab, artifact `HexBtOff-debug`).
 
+## Sleep mode
+Turn on **Sleep mode** and the timer will not cut your audio: when it ends, the app waits
+until music or video has stopped (two quiet checks 20 seconds apart, up to 60 minutes), then turns
+the target off.
+
 ## Notification
 While a timer runs, an ongoing notification shows the live countdown with **+10 min** and
 **Cancel** buttons. When it ends you get a short "Bluetooth turned off" notification.
