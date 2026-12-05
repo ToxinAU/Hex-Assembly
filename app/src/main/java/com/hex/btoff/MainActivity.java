@@ -17,12 +17,16 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
     private EditText minutesInput;
+    private EditText customLabel;
+    private RadioGroup targetGroup;
     private TextView countdown;
     private TextView serviceStatus;
     private SharedPreferences prefs;
@@ -98,6 +102,24 @@ public class MainActivity extends Activity {
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutesInput.setGravity(Gravity.CENTER);
 
+        targetGroup = new RadioGroup(this);
+        targetGroup.setOrientation(RadioGroup.HORIZONTAL);
+        targetGroup.setGravity(Gravity.CENTER);
+        int saved = prefs.getInt("target", Targets.BLUETOOTH);
+        for (int i = 0; i < Targets.NAMES.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(100 + i);
+            rb.setText(Targets.NAMES[i]);
+            targetGroup.addView(rb);
+            if (i == saved) rb.setChecked(true);
+        }
+
+        customLabel = new EditText(this);
+        customLabel.setHint("Tile name (optional, if your phone differs)");
+        customLabel.setText(prefs.getString("custom_label", ""));
+        customLabel.setSingleLine(true);
+        customLabel.setGravity(Gravity.CENTER);
+
         LinearLayout quick = new LinearLayout(this);
         quick.setOrientation(LinearLayout.HORIZONTAL);
         int[] presets = {15, 30, 60};
@@ -128,7 +150,9 @@ public class MainActivity extends Activity {
 
         column.addView(title);
         column.addView(countdown);
+        column.addView(targetGroup);
         column.addView(minutesInput);
+        column.addView(customLabel);
         column.addView(quick);
         column.addView(start);
         column.addView(cancel);
@@ -140,6 +164,11 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.addView(root);
         return scroll;
+    }
+
+    private int selectedTarget() {
+        int id = targetGroup.getCheckedRadioButtonId();
+        return id >= 100 ? id - 100 : Targets.BLUETOOTH;
     }
 
     private PendingIntent pendingIntent() {
@@ -160,7 +189,11 @@ public class MainActivity extends Activity {
 
         AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
         am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent());
-        prefs.edit().putLong("trigger", triggerAt).apply();
+        prefs.edit()
+                .putLong("trigger", triggerAt)
+                .putInt("target", selectedTarget())
+                .putString("custom_label", customLabel.getText().toString().trim())
+                .apply();
         refreshStatus();
     }
 
@@ -182,7 +215,8 @@ public class MainActivity extends Activity {
         long left = trigger - System.currentTimeMillis();
         if (trigger > 0 && left > 0) {
             long s = left / 1000;
-            countdown.setText(String.format("%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60));
+            countdown.setText(String.format("%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+                    + "\n" + Targets.NAMES[prefs.getInt("target", Targets.BLUETOOTH)] + " off");
         } else {
             countdown.setText("No timer");
         }

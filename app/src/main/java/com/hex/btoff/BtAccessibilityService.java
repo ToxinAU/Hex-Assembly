@@ -2,7 +2,9 @@ package com.hex.btoff;
 
 import android.accessibilityservice.AccessibilityService;
 import android.bluetooth.BluetoothAdapter;
+import android.content.Context;
 import android.content.Intent;
+import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
@@ -32,42 +34,86 @@ public class BtAccessibilityService extends AccessibilityService {
     @Override
     public void onInterrupt() { }
 
+    private boolean isOn(int target) {
+        if (target == Targets.BLUETOOTH) {
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            return a != null && a.isEnabled();
+        }
+        if (target == Targets.WIFI) {
+            WifiManager w = (WifiManager) getApplicationContext()
+                    .getSystemService(Context.WIFI_SERVICE);
+            return w != null && w.isWifiEnabled();
+        }
+        return true; // hotspot state has no public API, so always try
+    }
+
     /** lockAfter = true when the screen was off before the timer fired. */
-    public void turnOffBluetooth(boolean lockAfter) {
-        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        if (adapter == null || !adapter.isEnabled()) return;
+    public void turnOff(int target, String customLabel, boolean lockAfter) {
+        if (!isOn(target)) return;
+        String[] labels = Targets.labels(target, customLabel);
 
         handler.postDelayed(() -> {
             performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);
-            handler.postDelayed(() -> clickBluetoothTile(0, lockAfter), 900);
+            handler.postDelayed(() -> clickTile(labels, target, 0, lockAfter), 900);
         }, 700);
     }
 
-    private void clickBluetoothTile(int attempt, boolean lockAfter) {
+    private void clickTile(String[] labels, int target, int attempt, boolean lockAfter) {
         boolean clicked = false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
 
         if (root != null) {
-            List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText("Bluetooth");
-            for (AccessibilityNodeInfo node : nodes) {
-                AccessibilityNodeInfo target = node;
-                while (target != null && !target.isClickable()) {
-                    target = target.getParent();
+            for (String label : labels) {
+                List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(label);
+                for (AccessibilityNodeInfo node : nodes) {
+                    AccessibilityNodeInfo t = node;
+                    while (t != null && !t.isClickable()) t = t.getParent();
+                    if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        clicked = true;
+                        break;
+                    }
                 }
-                if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                    clicked = true;
-                    break;
-                }
+                if (clicked) break;
             }
         }
 
         if (!clicked && attempt < 3) {
-            handler.postDelayed(() -> clickBluetoothTile(attempt + 1, lockAfter), 600);
+            handler.postDelayed(() -> clickTile(labels, target, attempt + 1, lockAfter), 600);
             return;
         }
 
-        handler.postDelayed(() -> {
-            performGlobalAction(lockAfter ? GLOBAL_ACTION_LOCK_SCREEN : GLOBAL_ACTION_HOME);
-        }, 800);
+        if (clicked && target == Targets.WIFI) {
+            // Newer Android opens an Internet dialog instead of toggling directly.
+            handler.postDelayed(() -> {
+                if (isOn(Targets.WIFI)) clickCheckedSwitch();
+                handler.postDelayed(() -> finish(lockAfter), 700);
+            }, 1000);
+            return;
+        }
+
+        handler.postDelayed(() -> finish(lockAfter), 800);
+    }
+
+    private void clickCheckedSwitch() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        clickFirstChecked(root);
+    }
+
+    private boolean clickFirstChecked(AccessibilityNodeInfo node) {
+        if (node == null) return false;
+        if (node.isCheckable() && node.isChecked()) {
+            AccessibilityNodeInfo t = node;
+            while (t != null && !t.isClickable()) t = t.getParent();
+            if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (clickFirstChecked(node.getChild(i))) return true;
+        }
+        return false;
+    }
+
+    private void finish(boolean lockAfter) {
+        performGlobalAction(lockAfter ? GLOBAL_ACTION_LOCK_SCREEN : GLOBAL_ACTION_HOME);
     }
 }

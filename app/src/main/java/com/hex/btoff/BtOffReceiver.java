@@ -3,6 +3,7 @@ package com.hex.btoff;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.PowerManager;
 import android.widget.Toast;
 
@@ -11,8 +12,10 @@ public class BtOffReceiver extends BroadcastReceiver {
     @SuppressWarnings("deprecation")
     @Override
     public void onReceive(Context context, Intent intent) {
-        context.getSharedPreferences("hex_bt", Context.MODE_PRIVATE)
-                .edit().remove("trigger").apply();
+        SharedPreferences prefs = context.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
+        int target = prefs.getInt("target", Targets.BLUETOOTH);
+        String custom = prefs.getString("custom_label", "");
+        prefs.edit().remove("trigger").apply();
 
         BtAccessibilityService service = BtAccessibilityService.instance;
         if (service == null) {
@@ -29,6 +32,6 @@ public class BtOffReceiver extends BroadcastReceiver {
                     "HexBtOff:wake");
             wl.acquire(15000);
         }
-        service.turnOffBluetooth(wasOff);
+        service.turnOff(target, custom, wasOff);
     }
 }
