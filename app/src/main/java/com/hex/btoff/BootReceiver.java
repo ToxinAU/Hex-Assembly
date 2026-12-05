@@ -9,6 +9,8 @@ public class BootReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        ScheduleHelper.scheduleNext(context.getApplicationContext());
+        Context app = context.getApplicationContext();
+        ScheduleHelper.scheduleNext(app);
+        BackOnHelper.restore(app);
     }
 }

@@ -56,6 +56,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".BackOnReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".WarnReceiver"
             android:exported="false" />
 

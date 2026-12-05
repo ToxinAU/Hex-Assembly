@@ -36,6 +36,7 @@ public final class OffAction {
         }
         if (done) {
             NotificationHelper.showDone(app, name + " turned off");
+            BackOnHelper.scheduleIfEnabled(app, target);
             return;
         }
         NotificationHelper.showDone(app, "Timer finished, turning off " + name);

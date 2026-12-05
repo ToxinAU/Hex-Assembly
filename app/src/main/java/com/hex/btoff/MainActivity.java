@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
     private EditText customLabel;
     private Button primary;
     private TextView schedSub;
+    private TextView backSub;
     private LinearLayout presetRow;
     private int target;
 
@@ -310,6 +311,31 @@ public class MainActivity extends Activity {
         controls.addView(schedRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 12));
 
+        // Turn back on
+        LinearLayout backRow = new LinearLayout(this);
+        backRow.setOrientation(LinearLayout.HORIZONTAL);
+        backRow.setGravity(Gravity.CENTER_VERTICAL);
+        backRow.setBackground(shape(color(R.color.surface), 14));
+        backRow.setPadding(dp(16), dp(10), dp(12), dp(10));
+        LinearLayout backText = new LinearLayout(this);
+        backText.setOrientation(LinearLayout.VERTICAL);
+        backText.addView(label("Turn back on", 15, R.color.text, "sans-serif"));
+        backSub = label("", 13, R.color.text_secondary, "sans-serif");
+        backText.addView(backSub);
+        backText.setOnClickListener(v -> pickBackTime());
+        backRow.addView(backText, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch backSwitch = new Switch(this);
+        backSwitch.setChecked(prefs.getBoolean("back_on", false));
+        backSwitch.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean("back_on", on).apply();
+            if (!on) BackOnHelper.cancel(this);
+            refresh();
+        });
+        backRow.addView(backSwitch);
+        controls.addView(backRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+
         // Advanced
         customLabel = new EditText(this);
         customLabel.setId(1002);
@@ -463,6 +489,14 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
+    private void pickBackTime() {
+        new TimePickerDialog(this, (view, h, m) -> {
+            prefs.edit().putInt("back_h", h).putInt("back_m", m).apply();
+            refresh();
+        }, prefs.getInt("back_h", 7), prefs.getInt("back_m", 0),
+                DateFormat.is24HourFormat(this)).show();
+    }
+
     private void pickScheduleTime() {
         new TimePickerDialog(this, (view, h, m) -> {
             prefs.edit().putInt("sched_h", h).putInt("sched_m", m).apply();
@@ -517,6 +551,13 @@ public class MainActivity extends Activity {
         schedSub.setText(schedOn
                 ? time + " every day \u00b7 " + Targets.NAMES[prefs.getInt("sched_target", 0)]
                 : "Tap to set time (" + time + ")");
+
+        boolean backOn = prefs.getBoolean("back_on", false);
+        String backTime = String.format("%02d:%02d",
+                prefs.getInt("back_h", 7), prefs.getInt("back_m", 0));
+        backSub.setText(backOn
+                ? "Back on at " + backTime + " (Bluetooth, Wi-Fi)"
+                : "Tap to set time (" + backTime + ")");
 
         // Bluetooth and Wi-Fi are switched off directly; only Hotspot needs accessibility.
         boolean needAccess = target == Targets.HOTSPOT && !isServiceEnabled();

@@ -35,6 +35,10 @@ Turn on **Sleep mode** and the timer will not cut your audio: when it ends, the 
 until music or video has stopped (two quiet checks 20 seconds apart, up to 60 minutes), then turns
 the target off.
 
+## Turn back on
+Switch on **Turn back on** and pick a time (for example 07:00). After Hex Snooze turns Bluetooth or
+Wi-Fi off, it turns it on again at the next occurrence of that time. Hotspot is not supported.
+
 ## Warning
 One minute before the timer ends you get a heads-up notification with **+10 min** and **Cancel**
 (only for timers longer than a minute).
