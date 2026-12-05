@@ -21,6 +21,10 @@ Turn on **Sleep mode** and the timer will not cut your audio: when it ends, the 
 until music or video has stopped (two quiet checks 20 seconds apart, up to 60 minutes), then turns
 the target off.
 
+## Presets
+Set a target and minutes, tap **+ Save current**, and give it a name (for example "Sleep 45m").
+Tapping a preset chip starts that timer at once. Long-press a chip to delete it. Up to 8 presets.
+
 ## Daily schedule
 Switch on **Daily schedule**, tap it to pick a time, and the selected target (Bluetooth, Wi-Fi
 or Hotspot) is turned off at that time every day. It is set up again after a reboot or update.

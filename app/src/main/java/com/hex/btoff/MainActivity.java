@@ -1,6 +1,7 @@
 package com.hex.btoff;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -19,11 +20,14 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.List;
 
 public class MainActivity extends Activity {
 
@@ -41,6 +45,7 @@ public class MainActivity extends Activity {
     private EditText customLabel;
     private Button primary;
     private TextView schedSub;
+    private LinearLayout presetRow;
     private int target;
 
     private final Runnable ticker = new Runnable() {
@@ -65,6 +70,7 @@ public class MainActivity extends Activity {
             customLabel.setText(prefs.getString("custom_label", ""));
         }
         styleSegments();
+        rebuildPresets();
     }
 
     @Override
@@ -238,6 +244,17 @@ public class MainActivity extends Activity {
         controls.addView(chips, lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 12));
 
+        // Presets
+        controls.addView(label("Presets", 13, R.color.text_secondary, "sans-serif"),
+                lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 16));
+        HorizontalScrollView presetScroll = new HorizontalScrollView(this);
+        presetScroll.setHorizontalScrollBarEnabled(false);
+        presetRow = new LinearLayout(this);
+        presetRow.setOrientation(LinearLayout.HORIZONTAL);
+        presetScroll.addView(presetRow);
+        controls.addView(presetScroll, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 8));
+
         minutesInput = new EditText(this);
         minutesInput.setId(1001);
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -372,6 +389,78 @@ public class MainActivity extends Activity {
                     customLabel.getText().toString().trim());
         }
         refresh();
+    }
+
+    private TextView chip(String text, boolean accent) {
+        TextView c = label(text, 14, accent ? R.color.accent : R.color.text, "sans-serif-medium");
+        c.setGravity(Gravity.CENTER);
+        c.setBackground(shape(color(R.color.surface), 12));
+        c.setPadding(dp(16), dp(10), dp(16), dp(10));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.rightMargin = dp(8);
+        c.setLayoutParams(p);
+        return c;
+    }
+
+    private void rebuildPresets() {
+        presetRow.removeAllViews();
+        List<PresetStore.Preset> list = PresetStore.load(this);
+        for (int i = 0; i < list.size(); i++) {
+            final int index = i;
+            final PresetStore.Preset p = list.get(i);
+            TextView c = chip(p.name + " \u00b7 " + p.minutes + "m", false);
+            c.setOnClickListener(v -> {
+                target = p.target;
+                styleSegments();
+                minutesInput.setText(String.valueOf(p.minutes));
+                TimerHelper.start(this, p.minutes, p.target,
+                        customLabel.getText().toString().trim());
+                refresh();
+            });
+            c.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(this)
+                        .setMessage("Delete \"" + p.name + "\"?")
+                        .setPositiveButton("Delete", (d, w) -> {
+                            PresetStore.remove(this, index);
+                            rebuildPresets();
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show();
+                return true;
+            });
+            presetRow.addView(c);
+        }
+        TextView add = chip("+ Save current", true);
+        add.setOnClickListener(v -> savePreset());
+        presetRow.addView(add);
+    }
+
+    private void savePreset() {
+        String text = minutesInput.getText().toString().trim();
+        if (text.isEmpty() || text.length() > 5 || Long.parseLong(text) <= 0) {
+            Toast.makeText(this, "Enter minutes first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final long minutes = Long.parseLong(text);
+        final EditText name = new EditText(this);
+        name.setHint("Name, e.g. Sleep");
+        name.setSingleLine(true);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Save preset")
+                .setPositiveButton("Save", (d, w) -> {
+                    String n = name.getText().toString().trim();
+                    if (n.isEmpty()) n = Targets.NAMES[target] + " " + minutes + "m";
+                    if (!PresetStore.add(this, n, minutes, target)) {
+                        Toast.makeText(this, "Maximum " + PresetStore.MAX + " presets",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                    rebuildPresets();
+                })
+                .setNegativeButton("Cancel", null)
+                .create();
+        dialog.setView(name, dp(20), dp(8), dp(20), 0);
+        dialog.show();
     }
 
     private void pickScheduleTime() {
