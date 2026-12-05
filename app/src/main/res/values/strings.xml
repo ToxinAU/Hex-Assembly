@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Hex BT Off</string>
     <string name="service_description">Used only to tap the Bluetooth tile when your timer ends.</string>
+    <string name="tile_label">Hex timer</string>
 </resources>

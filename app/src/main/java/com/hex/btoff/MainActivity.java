@@ -171,12 +171,6 @@ public class MainActivity extends Activity {
         return id >= 100 ? id - 100 : Targets.BLUETOOTH;
     }
 
-    private PendingIntent pendingIntent() {
-        Intent i = new Intent(this, BtOffReceiver.class);
-        return PendingIntent.getBroadcast(this, 1, i,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
-
     private void startTimer() {
         String text = minutesInput.getText().toString().trim();
         if (text.isEmpty() || text.length() > 5) {
@@ -185,22 +179,13 @@ public class MainActivity extends Activity {
         }
         long minutes = Long.parseLong(text);
         if (minutes <= 0) return;
-        long triggerAt = System.currentTimeMillis() + minutes * 60_000L;
-
-        AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent());
-        prefs.edit()
-                .putLong("trigger", triggerAt)
-                .putInt("target", selectedTarget())
-                .putString("custom_label", customLabel.getText().toString().trim())
-                .apply();
+        TimerHelper.start(this, minutes, selectedTarget(),
+                customLabel.getText().toString().trim());
         refreshStatus();
     }
 
     private void cancelTimer() {
-        AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        am.cancel(pendingIntent());
-        prefs.edit().remove("trigger").apply();
+        TimerHelper.cancel(this);
         refreshStatus();
     }
 

@@ -13,6 +13,10 @@ Accessibility Service opens Quick Settings and taps the Bluetooth tile.
 - Android Studio: open the folder and run.
 - GitHub: every push to `main` builds an APK (Actions tab, artifact `HexBtOff-debug`).
 
+## Quick Settings tile
+Edit your Quick Settings tiles and add **Hex timer**. Tap it to start the last-used timer
+(default 30 min, same target), tap again to cancel. It shows the minutes left.
+
 ## Contributing
 Open source under the MIT License. Issues and pull requests are welcome.
 Please keep it Java, dependency-free, and minimal.

@@ -1,0 +1,46 @@
+package com.hex.btoff;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+
+public final class TimerHelper {
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
+    }
+
+    private static PendingIntent pending(Context c) {
+        Intent i = new Intent(c, BtOffReceiver.class);
+        return PendingIntent.getBroadcast(c, 1, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    public static void start(Context c, long minutes, int target, String customLabel) {
+        long triggerAt = System.currentTimeMillis() + minutes * 60_000L;
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending(c));
+        prefs(c).edit()
+                .putLong("trigger", triggerAt)
+                .putLong("minutes", minutes)
+                .putInt("target", target)
+                .putString("custom_label", customLabel == null ? "" : customLabel)
+                .apply();
+    }
+
+    public static void cancel(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        am.cancel(pending(c));
+        prefs(c).edit().remove("trigger").apply();
+    }
+
+    /** Returns the trigger time in millis, or 0 when no timer is running. */
+    public static long triggerAt(Context c) {
+        long t = prefs(c).getLong("trigger", 0);
+        return t > System.currentTimeMillis() ? t : 0;
+    }
+
+    private TimerHelper() { }
+}
