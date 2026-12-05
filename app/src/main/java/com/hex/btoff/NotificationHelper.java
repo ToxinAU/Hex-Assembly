@@ -14,6 +14,8 @@ public final class NotificationHelper {
     private static final String CH_DONE = "timer_done";
     private static final int ID_RUN = 1;
     private static final int ID_DONE = 2;
+    private static final String CH_WARN = "timer_warning";
+    private static final int ID_WARN = 3;
 
     /** Creates channels. Call from the activity so the notification prompt shows on first launch. */
     public static NotificationManager init(Context c) {
@@ -22,6 +24,8 @@ public final class NotificationHelper {
                 CH_RUN, "Running timer", NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel(
                 CH_DONE, "Timer finished", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(
+                CH_WARN, "Timer warning", NotificationManager.IMPORTANCE_HIGH));
         return nm;
     }
 
@@ -76,6 +80,27 @@ public final class NotificationHelper {
         init(c).notify(ID_RUN, n);
     }
 
+    @SuppressWarnings("deprecation")
+    public static void showWarning(Context c) {
+        SharedPreferences p = c.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
+        String name = Targets.NAMES[p.getInt("target", Targets.BLUETOOTH)];
+        Notification n = new Notification.Builder(c, CH_WARN)
+                .setSmallIcon(R.drawable.ic_tile)
+                .setContentTitle(name + " turns off in 1 minute")
+                .setContentText("Tap +10 min to keep it on")
+                .setTimeoutAfter(60_000L)
+                .setAutoCancel(true)
+                .setContentIntent(openApp(c))
+                .addAction(0, "+10 min", action(c, NotifActionReceiver.ACTION_EXTEND, 10))
+                .addAction(0, "Cancel", action(c, NotifActionReceiver.ACTION_CANCEL, 11))
+                .build();
+        init(c).notify(ID_WARN, n);
+    }
+
+    public static void cancelWarning(Context c) {
+        init(c).cancel(ID_WARN);
+    }
+
     public static void cancelRunning(Context c) {
         init(c).cancel(ID_RUN);
     }
@@ -83,7 +108,7 @@ public final class NotificationHelper {
     public static void showDone(Context c, String text) {
         Notification n = new Notification.Builder(c, CH_DONE)
                 .setSmallIcon(R.drawable.ic_tile)
-                .setContentTitle("Hex BT Off")
+                .setContentTitle("Hex Snooze")
                 .setContentText(text)
                 .setAutoCancel(true)
                 .setContentIntent(openApp(c))

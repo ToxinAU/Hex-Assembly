@@ -14,6 +14,7 @@ public class BtOffReceiver extends BroadcastReceiver {
         SharedPreferences prefs = app.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
         int target = prefs.getInt("target", Targets.BLUETOOTH);
         String custom = prefs.getString("custom_label", "");
+        NotificationHelper.cancelWarning(app);
 
         // Sleep mode: wait until audio has stopped (two quiet checks), up to 60 minutes.
         if (prefs.getBoolean("sleep_mode", false)) {

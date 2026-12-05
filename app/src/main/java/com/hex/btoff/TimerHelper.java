@@ -18,6 +18,22 @@ public final class TimerHelper {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    private static PendingIntent pendingWarn(Context c) {
+        Intent i = new Intent(c, WarnReceiver.class);
+        return PendingIntent.getBroadcast(c, 3, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Schedules the one-minute warning, if the timer is long enough to need one. */
+    private static void scheduleWarn(Context c, long triggerAt) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        am.cancel(pendingWarn(c));
+        long warnAt = triggerAt - 60_000L;
+        if (warnAt > System.currentTimeMillis() + 1000) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, warnAt, pendingWarn(c));
+        }
+    }
+
     public static void start(Context c, long minutes, int target, String customLabel) {
         long triggerAt = System.currentTimeMillis() + minutes * 60_000L;
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
@@ -31,6 +47,8 @@ public final class TimerHelper {
                 .remove("waiting_since")
                 .remove("idle_polls")
                 .apply();
+        scheduleWarn(c, triggerAt);
+        NotificationHelper.cancelWarning(c);
         NotificationHelper.showRunning(c);
     }
 
@@ -46,12 +64,16 @@ public final class TimerHelper {
                 .putLong("trigger", newT)
                 .putLong("total_ms", p.getLong("total_ms", 0) + minutes * 60_000L)
                 .apply();
+        scheduleWarn(c, newT);
+        NotificationHelper.cancelWarning(c);
         NotificationHelper.showRunning(c);
     }
 
     public static void cancel(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         am.cancel(pending(c));
+        am.cancel(pendingWarn(c));
+        NotificationHelper.cancelWarning(c);
         prefs(c).edit().remove("trigger").remove("waiting_since").remove("idle_polls").apply();
         NotificationHelper.cancelRunning(c);
     }

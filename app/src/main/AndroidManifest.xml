@@ -56,6 +56,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".WarnReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".ScheduleReceiver"
             android:exported="false" />
 

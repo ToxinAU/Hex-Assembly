@@ -1,4 +1,4 @@
-# Hex BT Off
+# Hex Snooze
 
 Personal Android app that turns Bluetooth, Wi-Fi or Hotspot off after a timer (Android 15, Java, no dependencies).
 
@@ -21,6 +21,10 @@ Turn on **Sleep mode** and the timer will not cut your audio: when it ends, the 
 until music or video has stopped (two quiet checks 20 seconds apart, up to 60 minutes), then turns
 the target off.
 
+## Warning
+One minute before the timer ends you get a heads-up notification with **+10 min** and **Cancel**
+(only for timers longer than a minute).
+
 ## Presets
 Set a target and minutes, tap **+ Save current**, and give it a name (for example "Sleep 45m").
 Tapping a preset chip starts that timer at once. Long-press a chip to delete it. Up to 8 presets.
@@ -34,7 +38,7 @@ While a timer runs, an ongoing notification shows the live countdown with **+10 
 **Cancel** buttons. When it ends you get a short "Bluetooth turned off" notification.
 
 ## Quick Settings tile
-Edit your Quick Settings tiles and add **Hex timer**. Tap it to start the last-used timer
+Edit your Quick Settings tiles and add **Hex Snooze**. Tap it to start the last-used timer
 (default 30 min, same target), tap again to cancel. It shows the minutes left.
 
 ## Contributing
