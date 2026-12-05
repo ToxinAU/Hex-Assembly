@@ -14,7 +14,7 @@ Quick Settings tile (the phone must be unlocked for that).
 
 ## Build
 - Android Studio: open the folder and run.
-- GitHub: every push to `main` builds an APK (Actions tab, artifact `HexBtOff-debug`).
+- GitHub: every push to `main` builds an APK (Actions tab, artifact `HexSnooze-debug`).
 
 ## Sleep mode
 Turn on **Sleep mode** and the timer will not cut your audio: when it ends, the app waits
