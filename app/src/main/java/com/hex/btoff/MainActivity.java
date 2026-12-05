@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("hex_bt", MODE_PRIVATE);
+        NotificationHelper.init(this);
         target = savedInstanceState != null
                 ? savedInstanceState.getInt("sel", prefs.getInt("target", Targets.BLUETOOTH))
                 : prefs.getInt("target", Targets.BLUETOOTH);
@@ -148,11 +149,6 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         outer.addView(content, new LinearLayout.LayoutParams(
                 contentW, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        // Header
-        TextView title = label("Hex BT Off", 24, R.color.text, "sans-serif-medium");
-        content.addView(title, lp(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 8));
 
         // Accessibility banner
         LinearLayout bannerRow = new LinearLayout(this);
@@ -339,7 +335,7 @@ public class MainActivity extends Activity {
 
         if (running) {
             long left = trigger - System.currentTimeMillis();
-            long total = Math.max(1, prefs.getLong("minutes", 30) * 60_000L);
+            long total = Math.max(1, prefs.getLong("total_ms", prefs.getLong("minutes", 30) * 60_000L));
             ring.setProgress(left / (float) total);
             long s = left / 1000;
             timeText.setText(s >= 3600

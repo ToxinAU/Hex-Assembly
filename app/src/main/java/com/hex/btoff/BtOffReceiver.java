@@ -21,22 +21,34 @@ public class BtOffReceiver extends BroadcastReceiver {
         int target = prefs.getInt("target", Targets.BLUETOOTH);
         String custom = prefs.getString("custom_label", "");
         prefs.edit().remove("trigger").apply();
+        NotificationHelper.cancelRunning(app);
+        String name = Targets.NAMES[target];
 
         boolean done = false;
         try {
             if (target == Targets.BLUETOOTH) {
                 BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                if (adapter == null || !adapter.isEnabled()) return; // already off
+                if (adapter == null || !adapter.isEnabled()) {
+                    NotificationHelper.showDone(app, name + " was already off");
+                    return;
+                }
                 done = adapter.disable();
             } else if (target == Targets.WIFI) {
                 WifiManager wifi = (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
-                if (wifi == null || !wifi.isWifiEnabled()) return; // already off
+                if (wifi == null || !wifi.isWifiEnabled()) {
+                    NotificationHelper.showDone(app, name + " was already off");
+                    return;
+                }
                 done = wifi.setWifiEnabled(false);
             }
         } catch (Throwable ignored) {
             done = false;
         }
-        if (done) return;
+        if (done) {
+            NotificationHelper.showDone(app, name + " turned off");
+            return;
+        }
+        NotificationHelper.showDone(app, "Timer finished, turning off " + name);
 
         // Hotspot (or a direct call that the phone refused): tap the Quick Settings tile.
         accessibilityFallback(app, target, custom);

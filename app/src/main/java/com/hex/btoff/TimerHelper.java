@@ -25,15 +25,33 @@ public final class TimerHelper {
         prefs(c).edit()
                 .putLong("trigger", triggerAt)
                 .putLong("minutes", minutes)
+                .putLong("total_ms", minutes * 60_000L)
                 .putInt("target", target)
                 .putString("custom_label", customLabel == null ? "" : customLabel)
                 .apply();
+        NotificationHelper.showRunning(c);
+    }
+
+    /** Adds time to a running timer. */
+    public static void extend(Context c, long minutes) {
+        long t = triggerAt(c);
+        if (t == 0) return;
+        long newT = t + minutes * 60_000L;
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, newT, pending(c));
+        SharedPreferences p = prefs(c);
+        p.edit()
+                .putLong("trigger", newT)
+                .putLong("total_ms", p.getLong("total_ms", 0) + minutes * 60_000L)
+                .apply();
+        NotificationHelper.showRunning(c);
     }
 
     public static void cancel(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         am.cancel(pending(c));
         prefs(c).edit().remove("trigger").apply();
+        NotificationHelper.cancelRunning(c);
     }
 
     /** Returns the trigger time in millis, or 0 when no timer is running. */

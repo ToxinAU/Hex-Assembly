@@ -49,5 +49,9 @@
         <receiver
             android:name=".BtOffReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".NotifActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

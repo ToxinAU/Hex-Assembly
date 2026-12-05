@@ -16,6 +16,10 @@ Quick Settings tile (the phone must be unlocked for that).
 - Android Studio: open the folder and run.
 - GitHub: every push to `main` builds an APK (Actions tab, artifact `HexBtOff-debug`).
 
+## Notification
+While a timer runs, an ongoing notification shows the live countdown with **+10 min** and
+**Cancel** buttons. When it ends you get a short "Bluetooth turned off" notification.
+
 ## Quick Settings tile
 Edit your Quick Settings tiles and add **Hex timer**. Tap it to start the last-used timer
 (default 30 min, same target), tap again to cancel. It shows the minutes left.
