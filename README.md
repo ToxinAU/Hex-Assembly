@@ -12,3 +12,10 @@ Accessibility Service opens Quick Settings and taps the Bluetooth tile.
 ## Build
 - Android Studio: open the folder and run.
 - GitHub: every push to `main` builds an APK (Actions tab, artifact `HexBtOff-debug`).
+
+## Contributing
+Open source under the MIT License. Issues and pull requests are welcome.
+Please keep it Java, dependency-free, and minimal.
+
+## License
+MIT, see [LICENSE](LICENSE).
