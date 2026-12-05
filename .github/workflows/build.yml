@@ -1,22 +1,69 @@
-name: Build APK
+name: Release APK
+
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'docs/**'
   workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
+
+      - name: Prepare signing (uses your key if the secrets exist)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD_SECRET: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD_SECRET: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$STORE_PASSWORD_SECRET" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=$KEY_ALIAS_SECRET" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEY_PASSWORD_SECRET" >> "$GITHUB_ENV"
+            echo "SIGNING=your own release key" >> "$GITHUB_ENV"
+          else
+            echo "SIGNING=CI debug key (add keystore secrets for a permanent key)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Version
+        run: |
+          VERSION=$(grep -oP 'versionName "\K[^"]+' app/build.gradle)
+          echo "TAG=v${VERSION}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      - name: Build release APK (R8 shrunk)
+        run: gradle assembleRelease -PversionCode=${{ github.run_number }}
+
+      - name: Rename APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "HexSnooze-${TAG}.apk"
+          ls -l HexSnooze-*.apk
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
         with:
-          name: HexSnooze-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: ${{ env.TAG }}
+          name: Hex Snooze ${{ env.TAG }}
+          generate_release_notes: true
+          body: |
+            Signed with: ${{ env.SIGNING }}
+          files: HexSnooze-${{ env.TAG }}.apk

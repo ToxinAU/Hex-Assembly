@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="96" alt="Hex Snooze logo"></p>
+
 # Hex Snooze
 
 Personal Android app that turns Bluetooth, Wi-Fi or Hotspot off after a timer (Android 15, Java, no dependencies).
@@ -14,7 +16,19 @@ Quick Settings tile (the phone must be unlocked for that).
 
 ## Build
 - Android Studio: open the folder and run.
-- GitHub: every push to `main` builds an APK (Actions tab, artifact `HexSnooze-debug`).
+- GitHub: every push to `main` builds a small R8-shrunk release APK and publishes it as a new
+  **Release** (Releases page, file `HexSnooze-vX.Y.N.apk`).
+
+### Permanent signing key (recommended)
+Without a key, releases are signed with a temporary CI key, so each new release must be installed
+after uninstalling the old one. To keep updates working, create a key once and add 4 repository secrets
+(Settings, Secrets and variables, Actions):
+
+```bash
+keytool -genkeypair -v -keystore hexsnooze.jks -alias hexsnooze -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 hexsnooze.jks    # value for KEYSTORE_BASE64
+```
+Secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS` (hexsnooze), `KEY_PASSWORD`. Back up the .jks file and never commit it.
 
 ## Sleep mode
 Turn on **Sleep mode** and the timer will not cut your audio: when it ends, the app waits
