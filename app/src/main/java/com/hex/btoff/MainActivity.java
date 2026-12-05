@@ -31,6 +31,9 @@ public class MainActivity extends Activity {
     private TextView timeText;
     private TextView subText;
     private View banner;
+    private TextView bannerText;
+    private TextView bannerAction;
+    private int bannerMode;
     private TextView[] segments;
     private EditText minutesInput;
     private EditText customLabel;
@@ -158,16 +161,20 @@ public class MainActivity extends Activity {
         bannerRow.setGravity(Gravity.CENTER_VERTICAL);
         bannerRow.setBackground(shape(color(R.color.surface), 14));
         bannerRow.setPadding(dp(16), dp(12), dp(16), dp(12));
-        TextView bannerText = label("Turn on accessibility so the timer can work",
-                14, R.color.text_secondary, "sans-serif");
+        bannerText = label("", 14, R.color.text_secondary, "sans-serif");
         LinearLayout.LayoutParams btp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         bannerRow.addView(bannerText, btp);
-        TextView enable = label("Enable", 14, R.color.accent, "sans-serif-medium");
-        enable.setPadding(dp(12), dp(8), 0, dp(8));
-        enable.setOnClickListener(v ->
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        bannerRow.addView(enable);
+        bannerAction = label("Enable", 14, R.color.accent, "sans-serif-medium");
+        bannerAction.setPadding(dp(12), dp(8), 0, dp(8));
+        bannerAction.setOnClickListener(v -> {
+            if (bannerMode == 1) {
+                ShizukuHelper.requestPermission();
+            } else {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            }
+        });
+        bannerRow.addView(bannerAction);
         banner = bannerRow;
         content.addView(banner, lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 16));
@@ -348,7 +355,8 @@ public class MainActivity extends Activity {
         } else {
             ring.setProgress(0);
             timeText.setText("Ready");
-            subText.setText(Targets.NAMES[target] + " timer");
+            subText.setText(Targets.NAMES[target] + " timer"
+                    + (ShizukuHelper.hasPermission() ? " \u00b7 Shizuku" : ""));
         }
 
         primary.setText(running ? "Cancel timer" : "Start timer");
@@ -357,6 +365,20 @@ public class MainActivity extends Activity {
                 ? shape(color(R.color.surface), 16)
                 : shape(color(R.color.accent), 16));
 
-        banner.setVisibility(isServiceEnabled() ? View.GONE : View.VISIBLE);
+        if (ShizukuHelper.hasPermission()) {
+            banner.setVisibility(View.GONE);
+        } else if (ShizukuHelper.isRunning()) {
+            bannerMode = 1;
+            bannerText.setText("Allow Shizuku for screen-off support");
+            bannerAction.setText("Allow");
+            banner.setVisibility(View.VISIBLE);
+        } else if (!isServiceEnabled()) {
+            bannerMode = 0;
+            bannerText.setText("Turn on accessibility, or start Shizuku for screen-off support");
+            bannerAction.setText("Enable");
+            banner.setVisibility(View.VISIBLE);
+        } else {
+            banner.setVisibility(View.GONE);
+        }
     }
 }

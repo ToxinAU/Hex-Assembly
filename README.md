@@ -13,6 +13,14 @@ Accessibility Service opens Quick Settings and taps the Bluetooth tile.
 - Android Studio: open the folder and run.
 - GitHub: every push to `main` builds an APK (Actions tab, artifact `HexBtOff-debug`).
 
+## Shizuku (recommended, works with screen off or locked)
+1. Install [Shizuku](https://shizuku.rikka.app) and start it (Wireless debugging, no root).
+2. Open Hex BT Off and tap **Allow** on the banner.
+3. When the timer ends the app runs `svc bluetooth disable`, `svc wifi disable` or
+   `cmd wifi stop-softap` directly. No tile tapping and no screen wake-up needed.
+If Shizuku is not running, the app falls back to the accessibility method. Shizuku must be
+started again after every reboot.
+
 ## Quick Settings tile
 Edit your Quick Settings tiles and add **Hex timer**. Tap it to start the last-used timer
 (default 30 min, same target), tap again to cancel. It shows the minutes left.
