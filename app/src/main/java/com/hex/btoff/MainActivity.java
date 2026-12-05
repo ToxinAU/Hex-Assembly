@@ -3,6 +3,8 @@ package com.hex.btoff;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.TimePickerDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -27,7 +29,9 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public class MainActivity extends Activity {
 
@@ -46,6 +50,8 @@ public class MainActivity extends Activity {
     private Button primary;
     private TextView schedSub;
     private TextView backSub;
+    private TextView autoSub;
+    private Switch autoSwitch;
     private LinearLayout presetRow;
     private int target;
 
@@ -336,6 +342,37 @@ public class MainActivity extends Activity {
         controls.addView(backRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 12));
 
+        // Auto-start when a device connects
+        LinearLayout autoRow = new LinearLayout(this);
+        autoRow.setOrientation(LinearLayout.HORIZONTAL);
+        autoRow.setGravity(Gravity.CENTER_VERTICAL);
+        autoRow.setBackground(shape(color(R.color.surface), 14));
+        autoRow.setPadding(dp(16), dp(10), dp(12), dp(10));
+        LinearLayout autoText = new LinearLayout(this);
+        autoText.setOrientation(LinearLayout.VERTICAL);
+        autoText.addView(label("Start when device connects", 15, R.color.text, "sans-serif"));
+        autoSub = label("", 13, R.color.text_secondary, "sans-serif");
+        autoText.addView(autoSub);
+        autoText.setOnClickListener(v -> chooseAutoDevice(false));
+        autoRow.addView(autoText, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        autoSwitch = new Switch(this);
+        autoSwitch.setChecked(prefs.getBoolean("auto_on", false));
+        autoSwitch.setOnCheckedChangeListener((b, on) -> {
+            if (on) {
+                if (prefs.getString("auto_addr", "").isEmpty()) {
+                    chooseAutoDevice(true);
+                    return;
+                }
+                saveAutoSettings();
+            }
+            prefs.edit().putBoolean("auto_on", on).apply();
+            refresh();
+        });
+        autoRow.addView(autoSwitch);
+        controls.addView(autoRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+
         // Advanced
         customLabel = new EditText(this);
         customLabel.setId(1002);
@@ -489,6 +526,50 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
+    /** Remembers the current minutes and target for the auto-start. */
+    private void saveAutoSettings() {
+        long m = 30;
+        try {
+            m = Long.parseLong(minutesInput.getText().toString().trim());
+        } catch (NumberFormatException ignored) { }
+        if (m <= 0) m = 30;
+        prefs.edit().putLong("auto_minutes", m).putInt("auto_target", target).apply();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void chooseAutoDevice(final boolean enableAfter) {
+        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+        Set<BluetoothDevice> bonded = adapter == null ? null : adapter.getBondedDevices();
+        if (bonded == null || bonded.isEmpty()) {
+            Toast.makeText(this, "No paired devices. Turn Bluetooth on first.",
+                    Toast.LENGTH_LONG).show();
+            if (enableAfter) autoSwitch.setChecked(false);
+            return;
+        }
+        final List<BluetoothDevice> devices = new ArrayList<>(bonded);
+        final String[] names = new String[devices.size()];
+        for (int i = 0; i < names.length; i++) {
+            String n = devices.get(i).getName();
+            names[i] = n != null ? n : devices.get(i).getAddress();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Start timer when this connects")
+                .setItems(names, (d, which) -> {
+                    prefs.edit()
+                            .putString("auto_addr", devices.get(which).getAddress())
+                            .putString("auto_name", names[which])
+                            .putBoolean("auto_on", true)
+                            .apply();
+                    saveAutoSettings();
+                    autoSwitch.setChecked(true);
+                    refresh();
+                })
+                .setOnCancelListener(d -> {
+                    if (enableAfter) autoSwitch.setChecked(false);
+                })
+                .show();
+    }
+
     private void pickBackTime() {
         new TimePickerDialog(this, (view, h, m) -> {
             prefs.edit().putInt("back_h", h).putInt("back_m", m).apply();
@@ -558,6 +639,12 @@ public class MainActivity extends Activity {
         backSub.setText(backOn
                 ? "Back on at " + backTime + " (Bluetooth, Wi-Fi)"
                 : "Tap to set time (" + backTime + ")");
+
+        String autoName = prefs.getString("auto_name", "");
+        autoSub.setText(autoName.isEmpty()
+                ? "Tap to choose a paired device"
+                : autoName + " \u00b7 " + prefs.getLong("auto_minutes", 30) + " min \u00b7 "
+                        + Targets.NAMES[prefs.getInt("auto_target", 0)]);
 
         // Bluetooth and Wi-Fi are switched off directly; only Hotspot needs accessibility.
         boolean needAccess = target == Targets.HOTSPOT && !isServiceEnabled();
