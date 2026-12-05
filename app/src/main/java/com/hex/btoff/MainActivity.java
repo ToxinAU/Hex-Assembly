@@ -1,6 +1,7 @@
 package com.hex.btoff;
 
 import android.app.Activity;
+import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -11,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
+import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,6 +40,7 @@ public class MainActivity extends Activity {
     private EditText minutesInput;
     private EditText customLabel;
     private Button primary;
+    private TextView schedSub;
     private int target;
 
     private final Runnable ticker = new Runnable() {
@@ -261,6 +264,35 @@ public class MainActivity extends Activity {
         controls.addView(sleepRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 12));
 
+        // Daily schedule
+        LinearLayout schedRow = new LinearLayout(this);
+        schedRow.setOrientation(LinearLayout.HORIZONTAL);
+        schedRow.setGravity(Gravity.CENTER_VERTICAL);
+        schedRow.setBackground(shape(color(R.color.surface), 14));
+        schedRow.setPadding(dp(16), dp(10), dp(12), dp(10));
+        LinearLayout schedText = new LinearLayout(this);
+        schedText.setOrientation(LinearLayout.VERTICAL);
+        schedText.addView(label("Daily schedule", 15, R.color.text, "sans-serif"));
+        schedSub = label("", 13, R.color.text_secondary, "sans-serif");
+        schedText.addView(schedSub);
+        schedText.setOnClickListener(v -> pickScheduleTime());
+        schedRow.addView(schedText, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch schedSwitch = new Switch(this);
+        schedSwitch.setChecked(prefs.getBoolean("sched_on", false));
+        schedSwitch.setOnCheckedChangeListener((b, on) -> {
+            if (on) {
+                ScheduleHelper.enable(this, prefs.getInt("sched_h", 23),
+                        prefs.getInt("sched_m", 0), target);
+            } else {
+                ScheduleHelper.disable(this);
+            }
+            refresh();
+        });
+        schedRow.addView(schedSwitch);
+        controls.addView(schedRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+
         // Advanced
         customLabel = new EditText(this);
         customLabel.setId(1002);
@@ -342,6 +374,17 @@ public class MainActivity extends Activity {
         refresh();
     }
 
+    private void pickScheduleTime() {
+        new TimePickerDialog(this, (view, h, m) -> {
+            prefs.edit().putInt("sched_h", h).putInt("sched_m", m).apply();
+            if (prefs.getBoolean("sched_on", false)) {
+                ScheduleHelper.enable(this, h, m, target);
+            }
+            refresh();
+        }, prefs.getInt("sched_h", 23), prefs.getInt("sched_m", 0),
+                DateFormat.is24HourFormat(this)).show();
+    }
+
     private boolean isServiceEnabled() {
         String enabled = Settings.Secure.getString(getContentResolver(),
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
@@ -378,6 +421,13 @@ public class MainActivity extends Activity {
         primary.setBackground(active
                 ? shape(color(R.color.surface), 16)
                 : shape(color(R.color.accent), 16));
+
+        boolean schedOn = prefs.getBoolean("sched_on", false);
+        String time = String.format("%02d:%02d",
+                prefs.getInt("sched_h", 23), prefs.getInt("sched_m", 0));
+        schedSub.setText(schedOn
+                ? time + " every day \u00b7 " + Targets.NAMES[prefs.getInt("sched_target", 0)]
+                : "Tap to set time (" + time + ")");
 
         // Bluetooth and Wi-Fi are switched off directly; only Hotspot needs accessibility.
         boolean needAccess = target == Targets.HOTSPOT && !isServiceEnabled();

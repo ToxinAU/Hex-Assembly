@@ -21,6 +21,10 @@ Turn on **Sleep mode** and the timer will not cut your audio: when it ends, the 
 until music or video has stopped (two quiet checks 20 seconds apart, up to 60 minutes), then turns
 the target off.
 
+## Daily schedule
+Switch on **Daily schedule**, tap it to pick a time, and the selected target (Bluetooth, Wi-Fi
+or Hotspot) is turned off at that time every day. It is set up again after a reboot or update.
+
 ## Notification
 While a timer runs, an ongoing notification shows the live countdown with **+10 min** and
 **Cancel** buttons. When it ends you get a short "Bluetooth turned off" notification.
