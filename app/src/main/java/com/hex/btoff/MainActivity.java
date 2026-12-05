@@ -33,7 +33,6 @@ public class MainActivity extends Activity {
     private View banner;
     private TextView bannerText;
     private TextView bannerAction;
-    private int bannerMode;
     private TextView[] segments;
     private EditText minutesInput;
     private EditText customLabel;
@@ -167,13 +166,8 @@ public class MainActivity extends Activity {
         bannerRow.addView(bannerText, btp);
         bannerAction = label("Enable", 14, R.color.accent, "sans-serif-medium");
         bannerAction.setPadding(dp(12), dp(8), 0, dp(8));
-        bannerAction.setOnClickListener(v -> {
-            if (bannerMode == 1) {
-                ShizukuHelper.requestPermission();
-            } else {
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        });
+        bannerAction.setOnClickListener(v ->
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         bannerRow.addView(bannerAction);
         banner = bannerRow;
         content.addView(banner, lp(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -355,8 +349,7 @@ public class MainActivity extends Activity {
         } else {
             ring.setProgress(0);
             timeText.setText("Ready");
-            subText.setText(Targets.NAMES[target] + " timer"
-                    + (ShizukuHelper.hasPermission() ? " \u00b7 Shizuku" : ""));
+            subText.setText(Targets.NAMES[target] + " timer");
         }
 
         primary.setText(running ? "Cancel timer" : "Start timer");
@@ -365,20 +358,12 @@ public class MainActivity extends Activity {
                 ? shape(color(R.color.surface), 16)
                 : shape(color(R.color.accent), 16));
 
-        if (ShizukuHelper.hasPermission()) {
-            banner.setVisibility(View.GONE);
-        } else if (ShizukuHelper.isRunning()) {
-            bannerMode = 1;
-            bannerText.setText("Allow Shizuku for screen-off support");
-            bannerAction.setText("Allow");
-            banner.setVisibility(View.VISIBLE);
-        } else if (!isServiceEnabled()) {
-            bannerMode = 0;
-            bannerText.setText("Turn on accessibility, or start Shizuku for screen-off support");
+        // Bluetooth and Wi-Fi are switched off directly; only Hotspot needs accessibility.
+        boolean needAccess = target == Targets.HOTSPOT && !isServiceEnabled();
+        if (needAccess) {
+            bannerText.setText("Hotspot needs the accessibility service");
             bannerAction.setText("Enable");
-            banner.setVisibility(View.VISIBLE);
-        } else {
-            banner.setVisibility(View.GONE);
         }
+        banner.setVisibility(needAccess ? View.VISIBLE : View.GONE);
     }
 }
