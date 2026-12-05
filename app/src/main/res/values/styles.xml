@@ -1,9 +1,9 @@
 <resources>
-    <style name="AppTheme" parent="android:Theme.DeviceDefault.DayNight.NoActionBar">
+    <!-- Fallback for API 28 (light only); API 29+ uses values-v29 / values-night-v29. -->
+    <style name="AppTheme" parent="android:Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>

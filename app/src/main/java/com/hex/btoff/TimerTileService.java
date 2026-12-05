@@ -2,6 +2,7 @@ package com.hex.btoff;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
@@ -26,6 +27,10 @@ public class TimerTileService extends TileService {
         refresh();
     }
 
+    private static void sub(Tile tile, String text) {
+        if (Build.VERSION.SDK_INT >= 29) tile.setSubtitle(text);
+    }
+
     private void refresh() {
         Tile tile = getQsTile();
         if (tile == null) return;
@@ -37,14 +42,14 @@ public class TimerTileService extends TileService {
         tile.setLabel(Targets.NAMES[target] + " off");
         if (TimerHelper.isWaiting(this)) {
             tile.setState(Tile.STATE_ACTIVE);
-            tile.setSubtitle("Waiting for audio");
+            sub(tile, "Waiting for audio");
         } else if (trigger > 0) {
             long mins = Math.max(1, (trigger - System.currentTimeMillis() + 59_999) / 60_000);
             tile.setState(Tile.STATE_ACTIVE);
-            tile.setSubtitle(mins + " min left");
+            sub(tile, mins + " min left");
         } else {
             tile.setState(Tile.STATE_INACTIVE);
-            tile.setSubtitle("Tap: " + p.getLong("minutes", 30) + " min");
+            sub(tile, "Tap: " + p.getLong("minutes", 30) + " min");
         }
         tile.updateTile();
     }
