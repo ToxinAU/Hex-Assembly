@@ -38,6 +38,11 @@ It is written in plain Java with **zero dependencies**, and it deliberately targ
 | **Battery trigger** | Turn targets off when the battery drops below a level you choose (default 20%), and back on when it recovers or you plug in. |
 | **Start when charging** | Plugging the charger in starts a timer automatically. |
 | **Start when a device connects** | Connecting a chosen headphone or speaker starts a timer automatically. |
+| **Places** | Arriving home or at work switches targets off; leaving switches others off after a short delay. |
+| **Profiles** | Sleep, Work, and Travel — one tap sets the timer, targets, and switches, and starts the timer. |
+| **Mobile data limit** | Warns at 80% of your daily or monthly mobile data, and switches Mobile Data off at the limit. |
+| **Car disconnect** | When your car's Bluetooth disconnects, a timer starts; reconnecting cancels it. |
+| **Battery Saver** | When Battery Saver turns on, Hotspot switches off automatically. |
 | **Sleep mode** | Never cuts your audio — waits until playback has stopped before switching off. |
 | **Safety guards** | Skips the switch-off during a call, while audio is playing, or when an alarm is due soon, and retries later. |
 | **Turn back on** | Switch Bluetooth, Wi-Fi, or Mobile Data back on at a time you choose (e.g. 07:00). |
@@ -67,7 +72,7 @@ For Mobile Data, the direct toggle needs the system-only `MODIFY_PHONE_STATE` pe
 ## Screens
 
 - **Home** — countdown ring, target chips, minutes, presets, one Start/Cancel button.
-- **Settings** — Sleep mode, Safety guards, Per-target timers, Schedules, Turn back on, Start when device connects, Idle auto-off, Start when charging, Battery trigger, accessibility shortcut, and the optional tile name.
+- **Settings** — Sleep mode, Safety guards, Per-target timers, Schedules, Profiles, Places, Turn back on, Start when device connects, Car disconnect, Idle auto-off, Start when charging, Battery trigger, Mobile data limit, accessibility shortcut, and the optional tile name.
 - **History** — the last 50 events with stats at the top.
 
 ## Details
@@ -84,6 +89,25 @@ Open **Schedules** in Settings and tap **Add** (up to 4). Each schedule has its 
 ### Battery trigger
 Pick a battery level (10–30%, default 20%) and targets (default Bluetooth + Wi-Fi). When the battery drops to that level, the targets that are on switch off. They come back on when the battery recovers 10 points above the level, or when you plug in and **Restore when charging** is on. Hotspot is switched off like the others but never switched back on. The battery is checked every 15 minutes and immediately when Android reports it as low.
 
+Switch on **Turn Hotspot off in Battery Saver** (default on) and Hotspot also switches off the moment Battery Saver turns on — even if the battery trigger itself is off.
+
+### Places
+Switch on **Places** and set up Home and Work by Wi-Fi name — either use the Wi-Fi you are connected to right now, or type the name. Then pick what happens:
+
+- **Arriving home** turns Mobile Data off by default; **leaving home** turns Wi-Fi off after 5 minutes (default).
+- **Arriving at work** turns Hotspot off by default; **leaving work** turns Bluetooth off after 5 minutes.
+
+Leaving waits for the delay and checks the Wi-Fi name again before acting, so a brief drop-out does nothing. Places use the connected Wi-Fi name only — no GPS and no Google Play Services. Android 10+ needs the location permission to read the Wi-Fi name, which is why Places asks for it.
+
+### Profiles
+Open **Profiles** in Settings for the three built-in profiles — Sleep, Work, and Travel. Tap one to apply it: it sets the Home targets and minutes, switches Sleep mode, Idle auto-off, and Battery trigger as that profile defines, and starts its timer immediately. Long-press a profile to edit its minutes, targets, and switches. Defaults: Sleep is 45 minutes, Bluetooth + Wi-Fi + Mobile Data, all three switches on; Work is 30 minutes, Bluetooth + Hotspot, idle and battery on; Travel is 60 minutes, Bluetooth + Hotspot, battery on.
+
+### Mobile data limit
+Switch on **Mobile data limit** and pick a daily limit (100 MB–2 GB, default 500 MB) and a monthly limit (1–10 GB, off by default). At 80% of a limit you get a warning; at the limit, Mobile Data switches off. If a safety guard blocks the switch-off, the next check (every 60 minutes) tries again. Usage is measured with Android's TrafficStats — device-wide mobile bytes since the last reset — so a reboot restarts the count from that day's/month's baseline.
+
+### Car disconnect
+Switch on **Turn off when car disconnects** and choose your car's Bluetooth device. When it disconnects, a timer starts (default 5 minutes, Bluetooth); if it reconnects before the timer ends, the timer is cancelled. A timer you started by hand is never replaced.
+
 ### Notifications
 While a timer runs, an ongoing notification shows the live countdown with **+10 min** and **Cancel**. One minute before the timer ends you get a heads-up with the same actions (only for timers longer than a minute). When it ends, you get a short confirmation.
 
@@ -91,6 +115,7 @@ While a timer runs, an ongoing notification shows the live countdown with **+10 
 
 | Permission | Why it's needed |
 | --- | --- |
+| Location (fine / coarse) | Read the connected Wi-Fi name for Places. Only requested when you switch Places on. |
 | Bluetooth / Bluetooth Admin | Switch Bluetooth off and detect connected devices. |
 | Access / Change Wi-Fi State | Switch Wi-Fi off and detect the connected network. |
 | Access Network State | Detect whether Wi-Fi or mobile data is the active network. |
@@ -127,6 +152,8 @@ Secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS` (`hexsnooze`), `KEY_PA
 - Because it targets API 28, the app **cannot be published on Google Play**. Sideloading and F-Droid are fine.
 - Phone brands name Quick Settings tiles differently (e.g. "Internet" on Pixel). If the fallback tap misses, type your tile name in the **Advanced** field in Settings.
 - Battery and idle checks run on a 15- / 5-minute poll, so under Doze they are best-effort rather than exact to the second.
+- Places are Wi-Fi names, not GPS positions: two places sharing one Wi-Fi name cannot be told apart, and the Wi-Fi name can only be read when location is on and the permission is granted.
+- Mobile data usage is measured device-wide with TrafficStats; it counts all mobile bytes and restarts after a reboot.
 - Hotspot and Mobile Data state is read by reflection, which is device-dependent. When the state can't be read, the app skips the tap rather than risk switching the radio on.
 
 ## Contributing

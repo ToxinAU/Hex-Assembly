@@ -4,12 +4,13 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.PowerManager;
 
 /**
  * Battery trigger. Polls every 15 minutes (alarm, requestCode 6); BATTERY_LOW
  * and power connect/disconnect are extra triggers. When the battery drops to
  * or below the set level, the battery targets that are on are turned off
- * (safety guards apply — a blocked turn-off is not recorded, so the next
+ * (safety guards apply - a blocked turn-off is not recorded, so the next
  * poll retries). When the battery recovers to level + 10, or the phone is
  * charging and restore-on-charge is on, the turned-off targets are turned
  * back on. Hotspot is turned off like the others but never turned back on.
@@ -20,6 +21,21 @@ public class BatteryReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         Context app = context.getApplicationContext();
         SharedPreferences p = app.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
+
+        // Battery Saver: switch Hotspot off when it turns on. This is separate
+        // from the battery trigger below and works even when that is off.
+        if (intent != null
+                && PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(intent.getAction())) {
+            PowerManager pm = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
+            if (pm != null && pm.isPowerSaveMode()
+                    && p.getBoolean("battery_saver_hotspot_on", true)
+                    && HotspotHelper.isHotspotOn(app) == Boolean.TRUE) {
+                OffAction.perform(app, Targets.HOTSPOT, p.getString("custom_label", ""));
+                HistoryStore.add(app, "Battery Saver on: Hotspot off");
+            }
+            return;
+        }
+
         if (!p.getBoolean("battery_on", false)) return;
 
         evaluate(app);

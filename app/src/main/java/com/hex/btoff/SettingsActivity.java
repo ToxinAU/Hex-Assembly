@@ -1,5 +1,6 @@
 package com.hex.btoff;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.TimePickerDialog;
@@ -7,6 +8,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -47,7 +49,12 @@ public class SettingsActivity extends Activity {
     private TextView perTargetSub;
     private TextView chargeSub;
     private TextView batterySub;
+    private TextView placeSub;
+    private TextView dataSub;
+    private TextView carSub;
     private Switch autoSwitch;
+    private Switch placeSwitch;
+    private Switch carSwitch;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -213,6 +220,9 @@ public class SettingsActivity extends Activity {
         groupAdd(autoGroup, row("Schedules", schedSub, null, v ->
                 startActivity(new Intent(this, SchedulesActivity.class))), true);
 
+        groupAdd(autoGroup, row("Profiles", sub("Sleep \u00b7 Work \u00b7 Travel"), null, v ->
+                startActivity(new Intent(this, ProfilesActivity.class))), true);
+
         backSub = sub("");
         Switch backSwitch = new Switch(this);
         backSwitch.setChecked(prefs.getBoolean("back_on", false));
@@ -240,6 +250,22 @@ public class SettingsActivity extends Activity {
         groupAdd(autoGroup, row("Start when device connects", autoSub, autoSwitch,
                 v -> chooseAutoDevice(false)), true);
 
+        carSub = sub("");
+        carSwitch = new Switch(this);
+        carSwitch.setChecked(prefs.getBoolean("car_on", false));
+        carSwitch.setOnCheckedChangeListener((b, on) -> {
+            if (on) {
+                if (prefs.getString("car_addr", "").isEmpty()) {
+                    chooseCarDevice(true);
+                    return;
+                }
+            }
+            prefs.edit().putBoolean("car_on", on).apply();
+            refresh();
+        });
+        groupAdd(autoGroup, row("Turn off when car disconnects", carSub, carSwitch,
+                v -> chooseCarDevice(false)), true);
+
         idleSub = sub("");
         Switch idleSwitch = new Switch(this);
         idleSwitch.setChecked(prefs.getBoolean("idle_on", false));
@@ -250,6 +276,26 @@ public class SettingsActivity extends Activity {
             refresh();
         });
         groupAdd(autoGroup, row("Idle auto-off", idleSub, idleSwitch, v -> pickIdle()), true);
+
+        placeSub = sub("");
+        placeSwitch = new Switch(this);
+        placeSwitch.setChecked(prefs.getBoolean("place_on", false));
+        placeSwitch.setOnCheckedChangeListener((b, on) -> {
+            if (on) {
+                if (!PlaceHelper.hasLocationPermission(this)) {
+                    requestPermissions(
+                            new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 100);
+                    return;
+                }
+                prefs.edit().putBoolean("place_on", true).apply();
+                pickPlace();
+            } else {
+                prefs.edit().putBoolean("place_on", false).apply();
+                PlaceHelper.cancelLeave(this);
+            }
+            refresh();
+        });
+        groupAdd(autoGroup, row("Places", placeSub, placeSwitch, v -> pickPlace()), true);
 
         chargeSub = sub("");
         Switch chargeSwitch = new Switch(this);
@@ -274,12 +320,31 @@ public class SettingsActivity extends Activity {
         groupAdd(autoGroup, row("Battery trigger", batterySub, batterySwitch,
                 v -> pickBattery()), true);
 
+        dataSub = sub("");
+        Switch dataSwitch = new Switch(this);
+        dataSwitch.setChecked(prefs.getBoolean("data_limit_on", false));
+        dataSwitch.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean("data_limit_on", on).apply();
+            if (on) DataLimitHelper.schedule(this);
+            else DataLimitHelper.cancel(this);
+            refresh();
+        });
+        groupAdd(autoGroup, row("Mobile data limit", dataSub, dataSwitch,
+                v -> pickDataLimit()), true);
+
         Switch restoreSwitch = new Switch(this);
         restoreSwitch.setChecked(prefs.getBoolean("battery_restore_on_charge", true));
         restoreSwitch.setOnCheckedChangeListener((b, on) ->
                 prefs.edit().putBoolean("battery_restore_on_charge", on).apply());
         groupAdd(autoGroup, row("Restore when charging",
-                sub("Turn the radios back on when you plug in"), restoreSwitch, null), false);
+                sub("Turn the radios back on when you plug in"), restoreSwitch, null), true);
+
+        Switch saverSwitch = new Switch(this);
+        saverSwitch.setChecked(prefs.getBoolean("battery_saver_hotspot_on", true));
+        saverSwitch.setOnCheckedChangeListener((b, on) ->
+                prefs.edit().putBoolean("battery_saver_hotspot_on", on).apply());
+        groupAdd(autoGroup, row("Turn Hotspot off in Battery Saver",
+                sub("When Battery Saver turns on, switch Hotspot off"), saverSwitch, null), false);
         add(content, autoGroup, 8);
 
         // History
@@ -407,9 +472,8 @@ public class SettingsActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setText(String.valueOf(prefs.getLong("charge_minutes", 30)));
         input.setSingleLine(true);
-        new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Minutes when charging starts")
-                .setView(input, dp(20), dp(8), dp(20), 0)
                 .setPositiveButton("OK", (d, w) -> {
                     try {
                         long m = Long.parseLong(input.getText().toString().trim());
@@ -423,7 +487,9 @@ public class SettingsActivity extends Activity {
                             });
                 })
                 .setNegativeButton("Cancel", null)
-                .show();
+                .create();
+        dialog.setView(input, dp(20), dp(8), dp(20), 0);
+        dialog.show();
     }
 
     private void pickBattery() {
@@ -491,6 +557,217 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
+    /** Places setup: Home first, then Work. Each step asks for the SSID, then the
+     * targets to turn off when leaving and when arriving. */
+    private void pickPlace() {
+        pickPlaceOne(true);
+    }
+
+    private void pickPlaceOne(final boolean home) {
+        final String[] items = {"Use current Wi-Fi", "Type Wi-Fi name",
+                home ? "Skip home" : "Skip work"};
+        new AlertDialog.Builder(this)
+                .setTitle(home ? "Home Wi-Fi" : "Work Wi-Fi")
+                .setItems(items, (d, which) -> {
+                    if (which == 2) {
+                        if (home) {
+                            prefs.edit().putString("home_ssid", "").apply();
+                            pickPlaceOne(false);
+                        } else {
+                            finishPlaceSetup();
+                        }
+                        return;
+                    }
+                    if (which == 0) {
+                        String ssid = PlaceHelper.currentSsid(this);
+                        if (ssid.isEmpty()) {
+                            Toast.makeText(this, "Connect to your "
+                                            + (home ? "home" : "work")
+                                            + " Wi-Fi first, then try again.",
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        pickPlaceTargets(home, ssid);
+                    } else {
+                        final EditText input = new EditText(this);
+                        input.setSingleLine(true);
+                        input.setHint("Wi-Fi name");
+                        AlertDialog dialog = new AlertDialog.Builder(this)
+                                .setTitle(home ? "Home Wi-Fi name" : "Work Wi-Fi name")
+                                .setPositiveButton("OK", (d2, w2) -> {
+                                    String ssid = input.getText().toString().trim();
+                                    if (ssid.isEmpty()) {
+                                        Toast.makeText(this, "Enter a Wi-Fi name",
+                                                Toast.LENGTH_SHORT).show();
+                                        return;
+                                    }
+                                    pickPlaceTargets(home, ssid);
+                                })
+                                .setNegativeButton("Cancel", null)
+                                .create();
+                        dialog.setView(input, dp(20), dp(8), dp(20), 0);
+                        dialog.show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void pickPlaceTargets(final boolean home, final String ssid) {
+        final int leaveDefault = home ? Targets.WIFI : Targets.BLUETOOTH;
+        final int arriveDefault = home ? Targets.MOBILE_DATA : Targets.HOTSPOT;
+        chooseTargets(Targets.norm(prefs.getInt(
+                        home ? "home_leave_off" : "work_leave_off", leaveDefault)),
+                leave -> {
+                    prefs.edit().putInt(home ? "home_leave_off" : "work_leave_off",
+                            leave).apply();
+                    chooseTargets(Targets.norm(prefs.getInt(
+                                    home ? "home_arrive_off" : "work_arrive_off",
+                                    arriveDefault)),
+                            arrive -> {
+                                prefs.edit()
+                                        .putString(home ? "home_ssid" : "work_ssid", ssid)
+                                        .putInt(home ? "home_arrive_off" : "work_arrive_off",
+                                                arrive)
+                                        .apply();
+                                if (home) pickPlaceOne(false);
+                                else finishPlaceSetup();
+                            });
+                });
+    }
+
+    /** Records where we are now, so setup itself does not fire an arrival. */
+    private void finishPlaceSetup() {
+        prefs.edit().putString("place_last_ssid", PlaceHelper.currentSsid(this)).apply();
+        refresh();
+    }
+
+    private void pickDataLimit() {
+        final int[] dailyOptions = {0, 100, 250, 500, 1000, 2000};
+        final String[] dailyNames = {"Off", "100 MB", "250 MB", "500 MB", "1 GB", "2 GB"};
+        int dailyCurrent = prefs.getInt("data_daily_mb", 500);
+        int dailyChecked = 3;
+        for (int i = 0; i < dailyOptions.length; i++) {
+            if (dailyOptions[i] == dailyCurrent) dailyChecked = i;
+        }
+        final int[] dailySelected = {dailyChecked};
+        new AlertDialog.Builder(this)
+                .setTitle("Daily mobile data limit")
+                .setSingleChoiceItems(dailyNames, dailyChecked,
+                        (d, which) -> dailySelected[0] = which)
+                .setPositiveButton("OK", (d, w) -> {
+                    prefs.edit().putInt("data_daily_mb", dailyOptions[dailySelected[0]]).apply();
+                    pickMonthlyLimit();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void pickMonthlyLimit() {
+        final int[] monthlyOptions = {0, 1, 2, 5, 10};
+        final String[] monthlyNames = {"Off", "1 GB", "2 GB", "5 GB", "10 GB"};
+        int monthlyCurrent = prefs.getInt("data_monthly_gb", 0);
+        int monthlyChecked = 0;
+        for (int i = 0; i < monthlyOptions.length; i++) {
+            if (monthlyOptions[i] == monthlyCurrent) monthlyChecked = i;
+        }
+        final int[] monthlySelected = {monthlyChecked};
+        new AlertDialog.Builder(this)
+                .setTitle("Monthly mobile data limit")
+                .setSingleChoiceItems(monthlyNames, monthlyChecked,
+                        (d, which) -> monthlySelected[0] = which)
+                .setPositiveButton("OK", (d, w) -> {
+                    // New limits: clear hit/warned flags so they can trigger again.
+                    prefs.edit()
+                            .putInt("data_monthly_gb", monthlyOptions[monthlySelected[0]])
+                            .putBoolean("data_hit_day", false)
+                            .putBoolean("data_warned_day", false)
+                            .putBoolean("data_hit_month", false)
+                            .putBoolean("data_warned_month", false)
+                            .apply();
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void chooseCarDevice(final boolean enableAfter) {
+        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+        Set<BluetoothDevice> bonded = adapter == null ? null : adapter.getBondedDevices();
+        if (bonded == null || bonded.isEmpty()) {
+            Toast.makeText(this, "No paired devices. Turn Bluetooth on first.",
+                    Toast.LENGTH_LONG).show();
+            if (enableAfter) carSwitch.setChecked(false);
+            return;
+        }
+        final List<BluetoothDevice> devices = new ArrayList<>(bonded);
+        final String[] names = new String[devices.size()];
+        for (int i = 0; i < names.length; i++) {
+            String n = devices.get(i).getName();
+            names[i] = n != null ? n : devices.get(i).getAddress();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Turn off when this car disconnects")
+                .setItems(names, (d, which) -> {
+                    prefs.edit()
+                            .putString("car_addr", devices.get(which).getAddress())
+                            .putString("car_name", names[which])
+                            .putBoolean("car_on", true)
+                            .apply();
+                    carSwitch.setChecked(true);
+                    pickCarMinutes();
+                })
+                .setOnCancelListener(d -> {
+                    if (enableAfter) carSwitch.setChecked(false);
+                })
+                .show();
+    }
+
+    private void pickCarMinutes() {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setText(String.valueOf(prefs.getLong("car_minutes", 5)));
+        input.setSingleLine(true);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Minutes after the car disconnects")
+                .setPositiveButton("OK", (d, w) -> {
+                    try {
+                        long m = Long.parseLong(input.getText().toString().trim());
+                        if (m > 0) prefs.edit().putLong("car_minutes", m).apply();
+                    } catch (NumberFormatException ignored) { }
+                    chooseTargets(
+                            Targets.norm(prefs.getInt("car_targets", Targets.BLUETOOTH)),
+                            mask -> {
+                                prefs.edit().putInt("car_targets", mask).apply();
+                                refresh();
+                            });
+                })
+                .setNegativeButton("Cancel", null)
+                .create();
+        dialog.setView(input, dp(20), dp(8), dp(20), 0);
+        dialog.show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+            int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != 100) return;
+        if (grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean("place_on", true).apply();
+            if (placeSwitch != null) placeSwitch.setChecked(true);
+            pickPlace();
+        } else {
+            if (placeSwitch != null) placeSwitch.setChecked(false);
+            prefs.edit().putBoolean("place_on", false).apply();
+            Toast.makeText(this, "Location permission is needed to read the Wi-Fi name",
+                    Toast.LENGTH_LONG).show();
+        }
+        refresh();
+    }
+
     /** Remembers the minutes and targets chosen on Home for the auto-start. */
     private void saveAutoSettings() {
         prefs.edit()
@@ -553,7 +830,10 @@ public class SettingsActivity extends Activity {
                 + (prefs.getBoolean("auto_on", false) ? 1 : 0)
                 + (prefs.getBoolean("idle_on", false) ? 1 : 0)
                 + (prefs.getBoolean("charge_on", false) ? 1 : 0)
-                + (prefs.getBoolean("battery_on", false) ? 1 : 0);
+                + (prefs.getBoolean("battery_on", false) ? 1 : 0)
+                + (prefs.getBoolean("place_on", false) ? 1 : 0)
+                + (prefs.getBoolean("data_limit_on", false) ? 1 : 0)
+                + (prefs.getBoolean("car_on", false) ? 1 : 0);
         headerSub.setText(automations == 0 ? "No automations on"
                 : automations + (automations == 1 ? " automation on" : " automations on"));
 
@@ -597,6 +877,45 @@ public class SettingsActivity extends Activity {
                         + Targets.name(Targets.norm(prefs.getInt("battery_targets",
                                 Targets.BLUETOOTH | Targets.WIFI)))
                 : "Tap to set level (" + prefs.getInt("battery_level", 20) + "%)");
+
+        String home = prefs.getString("home_ssid", "");
+        String work = prefs.getString("work_ssid", "");
+        if (!prefs.getBoolean("place_on", false)) {
+            placeSub.setText(PlaceHelper.hasLocationPermission(this)
+                    ? "Tap to set up" : "Needs location permission");
+        } else if (home.isEmpty() && work.isEmpty()) {
+            placeSub.setText("Tap to set up");
+        } else {
+            StringBuilder sb = new StringBuilder();
+            if (!home.isEmpty()) sb.append("Home: ").append(home);
+            if (!work.isEmpty()) {
+                if (sb.length() > 0) sb.append(" \u00b7 ");
+                sb.append("Work: ").append(work);
+            }
+            placeSub.setText(sb.toString());
+        }
+
+        int dailyMb = prefs.getInt("data_daily_mb", 500);
+        int monthlyGb = prefs.getInt("data_monthly_gb", 0);
+        if (!prefs.getBoolean("data_limit_on", false)) {
+            dataSub.setText("Tap to set limits");
+        } else if (dailyMb > 0) {
+            dataSub.setText("Today " + DataLimitHelper.formatMb(DataLimitHelper.usedToday(this))
+                    + " / " + dailyMb + " MB");
+        } else if (monthlyGb > 0) {
+            dataSub.setText("This month "
+                    + DataLimitHelper.formatMb(DataLimitHelper.usedMonth(this))
+                    + " / " + monthlyGb + " GB");
+        } else {
+            dataSub.setText("Tap to set limits");
+        }
+
+        String carName = prefs.getString("car_name", "");
+        carSub.setText(carName.isEmpty()
+                ? "Tap to choose your car"
+                : carName + " \u00b7 " + prefs.getLong("car_minutes", 5) + " min \u00b7 "
+                        + Targets.name(Targets.norm(prefs.getInt("car_targets",
+                                Targets.BLUETOOTH))));
 
         int events = HistoryStore.load(this).size();
         histSub.setText(events == 0 ? "No events yet" : events + " recent events");
