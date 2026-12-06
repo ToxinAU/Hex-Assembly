@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -36,6 +37,7 @@ public class SettingsActivity extends Activity {
     private static final String REPO = "https://github.com/ToxinAU/Hex-Assembly";
 
     private SharedPreferences prefs;
+    private TextView headerSub;
     private TextView schedSub;
     private TextView backSub;
     private TextView autoSub;
@@ -66,20 +68,65 @@ public class SettingsActivity extends Activity {
         return Ui.label(this, text, sp, colorRes, "sans-serif");
     }
 
+    /** One row inside a grouped card: no own background, dividers separate rows. */
     private LinearLayout row(String title, TextView sub, Switch sw, View.OnClickListener onText) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.shape(this, getColor(R.color.surface), 14));
-        row.setPadding(dp(16), dp(12), dp(12), dp(12));
+        row.setPadding(dp(16), dp(14), dp(16), dp(14));
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
-        text.addView(label(title, 15, R.color.text));
-        if (sub != null) text.addView(sub);
-        if (onText != null) text.setOnClickListener(onText);
+        TextView t = label(title, 16, R.color.text);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.addView(t);
+        if (sub != null) {
+            sub.setPadding(0, dp(2), 0, 0);
+            text.addView(sub);
+        }
+        if (onText != null) {
+            text.setOnClickListener(onText);
+            row.setOnClickListener(onText);
+        }
         row.addView(text, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (sw != null) row.addView(sw);
+        if (sw != null) {
+            row.addView(sw);
+        } else if (onText != null) {
+            TextView chevron = label("\u203a", 22, R.color.text_secondary);
+            chevron.setPadding(dp(8), 0, 0, 0);
+            row.addView(chevron);
+        }
         return row;
+    }
+
+    /** A grouped card holding several rows. */
+    private LinearLayout group() {
+        LinearLayout g = new LinearLayout(this);
+        g.setOrientation(LinearLayout.VERTICAL);
+        g.setBackground(Ui.shape(this, getColor(R.color.surface), 18));
+        return g;
+    }
+
+    /** Adds a row to a group, with a divider after it unless it is the last row. */
+    private void groupAdd(LinearLayout g, View row, boolean dividerAfter) {
+        g.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (dividerAfter) {
+            View d = new View(this);
+            d.setBackgroundColor(getColor(R.color.track));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+            p.leftMargin = dp(16);
+            p.rightMargin = dp(16);
+            d.setLayoutParams(p);
+            g.addView(d);
+        }
+    }
+
+    private TextView sectionHeader(String text) {
+        TextView h = label(text.toUpperCase(), 12, R.color.text_secondary);
+        h.setLetterSpacing(0.12f);
+        h.setPadding(dp(16), 0, dp(16), 0);
+        return h;
     }
 
     private TextView sub(String text) {
@@ -110,49 +157,61 @@ public class SettingsActivity extends Activity {
         // Header
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout backWrap = new LinearLayout(this);
+        backWrap.setGravity(Gravity.CENTER);
+        backWrap.setBackground(Ui.shape(this, getColor(R.color.surface), 24));
         ImageView back = new ImageView(this);
         back.setImageResource(R.drawable.ic_back);
         back.setColorFilter(getColor(R.color.text));
         back.setPadding(dp(12), dp(12), dp(12), dp(12));
         back.setContentDescription("Back");
-        back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        TextView title = Ui.label(this, "Settings", 22, R.color.text, "sans-serif-medium");
-        title.setPadding(dp(4), 0, 0, 0);
-        header.addView(title);
+        backWrap.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        backWrap.setOnClickListener(v -> finish());
+        header.addView(backWrap, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(12), 0, 0, 0);
+        titles.addView(Ui.label(this, "Settings", 26, R.color.text, "sans-serif-medium"));
+        headerSub = label("Timers, automation & more", 13, R.color.text_secondary);
+        titles.addView(headerSub);
+        header.addView(titles, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         add(content, header, 0);
 
         // Timer
-        add(content, label("Timer", 13, R.color.text_secondary), 16);
+        add(content, sectionHeader("Timer"), 24);
+        LinearLayout timerGroup = group();
         Switch sleep = new Switch(this);
         sleep.setChecked(prefs.getBoolean("sleep_mode", false));
         sleep.setOnCheckedChangeListener((b, on) ->
                 prefs.edit().putBoolean("sleep_mode", on).apply());
-        add(content, row("Sleep mode",
-                sub("Wait for audio to stop before turning off"), sleep, null), 8);
+        groupAdd(timerGroup, row("Sleep mode",
+                sub("Wait for audio to stop before turning off"), sleep, null), true);
 
         Switch safety = new Switch(this);
         safety.setChecked(prefs.getBoolean("safety_on", true));
         safety.setOnCheckedChangeListener((b, on) ->
                 prefs.edit().putBoolean("safety_on", on).apply());
-        add(content, row("Safety guards",
+        groupAdd(timerGroup, row("Safety guards",
                 sub("Don't turn off during a call, audio playing or an alarm"),
-                safety, null), 8);
+                safety, null), true);
 
         perTargetSub = sub("");
         Switch perTarget = new Switch(this);
         perTarget.setChecked(prefs.getBoolean("per_target_on", false));
         perTarget.setOnCheckedChangeListener((b, on) ->
                 prefs.edit().putBoolean("per_target_on", on).apply());
-        add(content, row("Per-target timers", perTargetSub, perTarget,
-                v -> pickPerTargetMinutes()), 8);
+        groupAdd(timerGroup, row("Per-target timers", perTargetSub, perTarget,
+                v -> pickPerTargetMinutes()), false);
+        add(content, timerGroup, 8);
 
         // Automation
-        add(content, label("Automation", 13, R.color.text_secondary), 20);
+        add(content, sectionHeader("Automation"), 24);
+        LinearLayout autoGroup = group();
 
         schedSub = sub("");
-        add(content, row("Schedules", schedSub, null, v ->
-                startActivity(new Intent(this, SchedulesActivity.class))), 8);
+        groupAdd(autoGroup, row("Schedules", schedSub, null, v ->
+                startActivity(new Intent(this, SchedulesActivity.class))), true);
 
         backSub = sub("");
         Switch backSwitch = new Switch(this);
@@ -162,7 +221,7 @@ public class SettingsActivity extends Activity {
             if (!on) BackOnHelper.cancel(this);
             refresh();
         });
-        add(content, row("Turn back on", backSub, backSwitch, v -> pickBackTime()), 8);
+        groupAdd(autoGroup, row("Turn back on", backSub, backSwitch, v -> pickBackTime()), true);
 
         autoSub = sub("");
         autoSwitch = new Switch(this);
@@ -178,8 +237,8 @@ public class SettingsActivity extends Activity {
             prefs.edit().putBoolean("auto_on", on).apply();
             refresh();
         });
-        add(content, row("Start when device connects", autoSub, autoSwitch,
-                v -> chooseAutoDevice(false)), 8);
+        groupAdd(autoGroup, row("Start when device connects", autoSub, autoSwitch,
+                v -> chooseAutoDevice(false)), true);
 
         idleSub = sub("");
         Switch idleSwitch = new Switch(this);
@@ -190,7 +249,7 @@ public class SettingsActivity extends Activity {
             else IdleHelper.cancel(this);
             refresh();
         });
-        add(content, row("Idle auto-off", idleSub, idleSwitch, v -> pickIdle()), 8);
+        groupAdd(autoGroup, row("Idle auto-off", idleSub, idleSwitch, v -> pickIdle()), true);
 
         chargeSub = sub("");
         Switch chargeSwitch = new Switch(this);
@@ -200,8 +259,8 @@ public class SettingsActivity extends Activity {
             if (!on) prefs.edit().putBoolean("charge_started", false).apply();
             refresh();
         });
-        add(content, row("Start timer when charging", chargeSub, chargeSwitch,
-                v -> pickCharge()), 8);
+        groupAdd(autoGroup, row("Start timer when charging", chargeSub, chargeSwitch,
+                v -> pickCharge()), true);
 
         batterySub = sub("");
         Switch batterySwitch = new Switch(this);
@@ -212,30 +271,38 @@ public class SettingsActivity extends Activity {
             else BatteryHelper.cancel(this);
             refresh();
         });
-        add(content, row("Battery trigger", batterySub, batterySwitch,
-                v -> pickBattery()), 8);
+        groupAdd(autoGroup, row("Battery trigger", batterySub, batterySwitch,
+                v -> pickBattery()), true);
 
         Switch restoreSwitch = new Switch(this);
         restoreSwitch.setChecked(prefs.getBoolean("battery_restore_on_charge", true));
         restoreSwitch.setOnCheckedChangeListener((b, on) ->
                 prefs.edit().putBoolean("battery_restore_on_charge", on).apply());
-        add(content, row("Restore when charging",
-                sub("Turn the radios back on when you plug in"), restoreSwitch, null), 8);
+        groupAdd(autoGroup, row("Restore when charging",
+                sub("Turn the radios back on when you plug in"), restoreSwitch, null), false);
+        add(content, autoGroup, 8);
 
         // History
-        add(content, label("Activity", 13, R.color.text_secondary), 20);
+        add(content, sectionHeader("Activity"), 24);
+        LinearLayout activityGroup = group();
         histSub = sub("");
-        add(content, row("History & stats", histSub, null, v ->
-                startActivity(new Intent(this, HistoryActivity.class))), 8);
+        groupAdd(activityGroup, row("History & stats", histSub, null, v ->
+                startActivity(new Intent(this, HistoryActivity.class))), false);
+        add(content, activityGroup, 8);
 
         // Advanced
-        add(content, label("Advanced", 13, R.color.text_secondary), 20);
+        add(content, sectionHeader("Advanced"), 24);
+        LinearLayout advancedGroup = group();
         accSub = sub("");
-        add(content, row("Accessibility service", accSub, null, v ->
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))), 8);
+        groupAdd(advancedGroup, row("Accessibility service", accSub, null, v ->
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))), false);
+        add(content, advancedGroup, 8);
 
+        TextView tileLabel = sectionHeader("Custom tile name");
+        tileLabel.setText("Quick Settings tile name \u00b7 only if tapping fails");
+        add(content, tileLabel, 16);
         EditText tile = new EditText(this);
-        Ui.styleInput(this, tile, "Quick Settings tile name (only if tapping fails)");
+        Ui.styleInput(this, tile, "e.g. Internet");
         tile.setText(prefs.getString("custom_label", ""));
         tile.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
@@ -252,13 +319,18 @@ public class SettingsActivity extends Activity {
         try {
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ignored) { }
-        TextView about = label("Hex Snooze " + version + " \u00b7 MIT License \u00b7 Open source",
-                13, R.color.accent);
-        about.setGravity(Gravity.CENTER);
-        about.setPadding(0, dp(12), 0, dp(12));
-        about.setOnClickListener(v ->
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REPO))));
-        add(content, about, 24);
+        add(content, sectionHeader("About"), 24);
+        LinearLayout aboutGroup = group();
+        groupAdd(aboutGroup, row("Hex Snooze",
+                sub("Version " + version + " \u00b7 MIT License"), null, null), true);
+        groupAdd(aboutGroup, row("View on GitHub",
+                sub("Source code, releases & issues"), null, v ->
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REPO)))), false);
+        add(content, aboutGroup, 8);
+        TextView foot = label("Hex Snooze \u00b7 Open source", 12, R.color.text_secondary);
+        foot.setGravity(Gravity.CENTER);
+        foot.setPadding(0, dp(16), 0, dp(8));
+        add(content, foot, 8);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -475,6 +547,15 @@ public class SettingsActivity extends Activity {
                 ? "Tap to add"
                 : schedules.size() + (schedules.size() == 1 ? " schedule" : " schedules")
                         + " \u00b7 " + enabled + " on");
+
+        int automations = (enabled > 0 ? 1 : 0)
+                + (prefs.getBoolean("back_on", false) ? 1 : 0)
+                + (prefs.getBoolean("auto_on", false) ? 1 : 0)
+                + (prefs.getBoolean("idle_on", false) ? 1 : 0)
+                + (prefs.getBoolean("charge_on", false) ? 1 : 0)
+                + (prefs.getBoolean("battery_on", false) ? 1 : 0);
+        headerSub.setText(automations == 0 ? "No automations on"
+                : automations + (automations == 1 ? " automation on" : " automations on"));
 
         String bt = fmt(prefs.getInt("back_h", 7), prefs.getInt("back_m", 0));
         backSub.setText(prefs.getBoolean("back_on", false)
