@@ -75,17 +75,40 @@ public class HistoryActivity extends Activity {
         return scroll;
     }
 
+    private static String duration(long ms) {
+        long min = ms / 60_000L;
+        if (min < 60) return min + " min";
+        return (min / 60) + " h " + (min % 60) + " min";
+    }
+
     private void render() {
         list.removeAllViews();
         List<HistoryStore.Entry> entries = HistoryStore.load(this);
         final int match = ViewGroup.LayoutParams.MATCH_PARENT;
         final int wrap = ViewGroup.LayoutParams.WRAP_CONTENT;
 
+        long[] stats = StatsStore.snapshot(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.shape(this, getColor(R.color.surface), 14));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.addView(Ui.label(this, "Stats", 13, R.color.text_secondary, "sans-serif"));
+        card.addView(Ui.label(this, stats[0] + (stats[0] == 1 ? " turn-off" : " turn-offs"),
+                20, R.color.text, "sans-serif-medium"));
+        card.addView(Ui.label(this, "About " + duration(stats[1]) + " kept off",
+                15, R.color.text, "sans-serif"));
+        TextView note = Ui.label(this,
+                "Estimate for Bluetooth and Wi-Fi, counted until turned on again",
+                12, R.color.text_secondary, "sans-serif");
+        note.setPadding(0, dp(6), 0, 0);
+        card.addView(note);
+        list.addView(card, Ui.lp(this, match, wrap, 0));
+
         if (entries.isEmpty()) {
             TextView empty = Ui.label(this, "Nothing yet. Timers and turn-offs will show up here.",
                     14, R.color.text_secondary, "sans-serif");
             empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, dp(48), 0, 0);
+            empty.setPadding(0, dp(32), 0, 0);
             list.addView(empty, Ui.lp(this, match, wrap, 0));
             return;
         }

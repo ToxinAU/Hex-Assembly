@@ -48,7 +48,10 @@ public final class OffAction {
         if (fallback != 0) parts.add("turning off " + Targets.name(fallback));
         if (!parts.isEmpty()) NotificationHelper.showDone(app, String.join("; ", parts));
 
-        if (done != 0) BackOnHelper.scheduleIfEnabled(app, done);
+        if (done != 0) {
+            StatsStore.onTurnedOff(app, done);
+            BackOnHelper.scheduleIfEnabled(app, done);
+        }
         if (fallback == 0) return;
 
         BtAccessibilityService service = BtAccessibilityService.instance;

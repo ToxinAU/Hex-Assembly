@@ -54,6 +54,11 @@ Wi-Fi off, it turns it on again at the next occurrence of that time. Hotspot is 
 One minute before the timer ends you get a heads-up notification with **+10 min** and **Cancel**
 (only for timers longer than a minute).
 
+## Stats
+At the top of **History & stats** you see how many turn-offs happened and roughly how long Bluetooth and
+Wi-Fi were kept off. It counts from the moment Hex Snooze turns them off until it turns them back on (or,
+if you switch them on yourself, until the last time the app saw them still off), so treat it as an estimate.
+
 ## Widget
 Long-press the home screen, choose Widgets, and add **Hex Snooze**. It shows the target and minutes
 selected on Home; one tap starts the timer, and while it runs it shows a live countdown and one tap cancels.

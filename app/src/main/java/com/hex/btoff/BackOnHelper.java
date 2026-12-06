@@ -79,7 +79,10 @@ public final class BackOnHelper {
                 if (w != null && !w.isWifiEnabled() && w.setWifiEnabled(true)) on |= Targets.WIFI;
             }
         } catch (Throwable ignored) { }
-        if (on != 0) NotificationHelper.showDone(c, Targets.name(on) + " turned on");
+        if (on != 0) {
+            StatsStore.onTurnedOn(c, on);
+            NotificationHelper.showDone(c, Targets.name(on) + " turned on");
+        }
     }
 
     private BackOnHelper() { }

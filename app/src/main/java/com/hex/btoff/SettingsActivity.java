@@ -173,7 +173,7 @@ public class SettingsActivity extends Activity {
         // History
         add(content, label("Activity", 13, R.color.text_secondary), 20);
         histSub = sub("");
-        add(content, row("History", histSub, null, v ->
+        add(content, row("History & stats", histSub, null, v ->
                 startActivity(new Intent(this, HistoryActivity.class))), 8);
 
         // Advanced
