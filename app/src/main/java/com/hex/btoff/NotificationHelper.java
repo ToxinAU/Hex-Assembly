@@ -45,7 +45,7 @@ public final class NotificationHelper {
         SharedPreferences p = c.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
         long trigger = p.getLong("trigger", 0);
         if (trigger <= System.currentTimeMillis()) return;
-        String name = Targets.NAMES[p.getInt("target", Targets.BLUETOOTH)];
+        String name = Targets.name(p.getInt("targets", Targets.BLUETOOTH));
 
         Notification n = new Notification.Builder(c, CH_RUN)
                 .setSmallIcon(R.drawable.ic_tile)
@@ -67,7 +67,7 @@ public final class NotificationHelper {
     @SuppressWarnings("deprecation")
     public static void showWaiting(Context c) {
         SharedPreferences p = c.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
-        String name = Targets.NAMES[p.getInt("target", Targets.BLUETOOTH)];
+        String name = Targets.name(p.getInt("targets", Targets.BLUETOOTH));
         Notification n = new Notification.Builder(c, CH_RUN)
                 .setSmallIcon(R.drawable.ic_tile)
                 .setContentTitle("Waiting for audio to stop")
@@ -83,7 +83,7 @@ public final class NotificationHelper {
     @SuppressWarnings("deprecation")
     public static void showWarning(Context c) {
         SharedPreferences p = c.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
-        String name = Targets.NAMES[p.getInt("target", Targets.BLUETOOTH)];
+        String name = Targets.name(p.getInt("targets", Targets.BLUETOOTH));
         Notification n = new Notification.Builder(c, CH_WARN)
                 .setSmallIcon(R.drawable.ic_tile)
                 .setContentTitle(name + " turns off in 1 minute")

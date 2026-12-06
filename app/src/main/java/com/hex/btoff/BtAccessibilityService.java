@@ -10,8 +10,10 @@ import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import java.util.ArrayList;
 import java.util.List;
 
+/** Fallback: opens Quick Settings and taps the tile of each target that must be turned off. */
 public class BtAccessibilityService extends AccessibilityService {
 
     public static BtAccessibilityService instance;
@@ -34,12 +36,12 @@ public class BtAccessibilityService extends AccessibilityService {
     @Override
     public void onInterrupt() { }
 
-    private boolean isOn(int target) {
-        if (target == Targets.BLUETOOTH) {
+    private boolean isOn(int bit) {
+        if (bit == Targets.BLUETOOTH) {
             BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
             return a != null && a.isEnabled();
         }
-        if (target == Targets.WIFI) {
+        if (bit == Targets.WIFI) {
             WifiManager w = (WifiManager) getApplicationContext()
                     .getSystemService(Context.WIFI_SERVICE);
             return w != null && w.isWifiEnabled();
@@ -47,18 +49,33 @@ public class BtAccessibilityService extends AccessibilityService {
         return true; // hotspot state has no public API, so always try
     }
 
-    /** lockAfter = true when the screen was off before the timer fired. */
-    public void turnOff(int target, String customLabel, boolean lockAfter) {
-        if (!isOn(target)) return;
-        String[] labels = Targets.labels(target, customLabel);
+    /** mask = targets to turn off; lockAfter = true when the screen was off before. */
+    public void turnOff(int mask, String customLabel, boolean lockAfter) {
+        final List<Integer> bits = new ArrayList<>();
+        for (int b : Targets.BITS) {
+            if (Targets.has(mask, b) && isOn(b)) bits.add(b);
+        }
+        if (bits.isEmpty()) return;
+        // A custom tile name only makes sense for a single target.
+        final String custom = bits.size() == 1 ? customLabel : "";
 
         handler.postDelayed(() -> {
             performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);
-            handler.postDelayed(() -> clickTile(labels, target, 0, lockAfter), 900);
+            handler.postDelayed(() -> next(bits, 0, custom, lockAfter), 900);
         }, 700);
     }
 
-    private void clickTile(String[] labels, int target, int attempt, boolean lockAfter) {
+    private void next(List<Integer> bits, int index, String custom, boolean lockAfter) {
+        if (index >= bits.size()) {
+            handler.postDelayed(() -> finish(lockAfter), 500);
+            return;
+        }
+        int bit = bits.get(index);
+        clickTile(Targets.labels(bit, custom), bit, 0, () ->
+                handler.postDelayed(() -> next(bits, index + 1, custom, lockAfter), 700));
+    }
+
+    private void clickTile(String[] labels, int bit, int attempt, Runnable done) {
         boolean clicked = false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
 
@@ -78,26 +95,24 @@ public class BtAccessibilityService extends AccessibilityService {
         }
 
         if (!clicked && attempt < 3) {
-            handler.postDelayed(() -> clickTile(labels, target, attempt + 1, lockAfter), 600);
+            handler.postDelayed(() -> clickTile(labels, bit, attempt + 1, done), 600);
             return;
         }
 
-        if (clicked && target == Targets.WIFI) {
+        if (clicked && bit == Targets.WIFI) {
             // Newer Android opens an Internet dialog instead of toggling directly.
             handler.postDelayed(() -> {
                 if (isOn(Targets.WIFI)) clickCheckedSwitch();
-                handler.postDelayed(() -> finish(lockAfter), 700);
+                handler.postDelayed(done, 600);
             }, 1000);
             return;
         }
-
-        handler.postDelayed(() -> finish(lockAfter), 800);
+        done.run();
     }
 
     private void clickCheckedSwitch() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
-        clickFirstChecked(root);
+        if (root != null) clickFirstChecked(root);
     }
 
     private boolean clickFirstChecked(AccessibilityNodeInfo node) {

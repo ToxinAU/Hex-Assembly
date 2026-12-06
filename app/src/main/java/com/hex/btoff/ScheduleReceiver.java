@@ -14,7 +14,7 @@ public class ScheduleReceiver extends BroadcastReceiver {
         if (!p.getBoolean("sched_on", false)) return;
 
         ScheduleHelper.scheduleNext(app); // set up tomorrow first
-        OffAction.perform(app, p.getInt("sched_target", Targets.BLUETOOTH),
+        OffAction.perform(app, p.getInt("sched_targets", Targets.BLUETOOTH),
                 p.getString("custom_label", ""));
     }
 }

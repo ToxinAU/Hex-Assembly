@@ -20,8 +20,8 @@ public class TimerTileService extends TileService {
             TimerHelper.cancel(this);
         } else {
             TimerHelper.start(this,
-                    p.getLong("minutes", 30),
-                    p.getInt("target", Targets.BLUETOOTH),
+                    p.getLong("sel_minutes", 30),
+                    Targets.norm(p.getInt("sel_targets", Targets.BLUETOOTH)),
                     p.getString("custom_label", ""));
         }
         refresh();
@@ -36,10 +36,13 @@ public class TimerTileService extends TileService {
         if (tile == null) return;
 
         SharedPreferences p = getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
-        int target = p.getInt("target", Targets.BLUETOOTH);
         long trigger = TimerHelper.triggerAt(this);
+        boolean active = trigger > 0 || TimerHelper.isWaiting(this);
+        int mask = active
+                ? Targets.norm(p.getInt("targets", Targets.BLUETOOTH))
+                : Targets.norm(p.getInt("sel_targets", Targets.BLUETOOTH));
 
-        tile.setLabel(Targets.NAMES[target] + " off");
+        tile.setLabel(Targets.name(mask) + " off");
         if (TimerHelper.isWaiting(this)) {
             tile.setState(Tile.STATE_ACTIVE);
             sub(tile, "Waiting for audio");
@@ -49,7 +52,7 @@ public class TimerTileService extends TileService {
             sub(tile, mins + " min left");
         } else {
             tile.setState(Tile.STATE_INACTIVE);
-            sub(tile, "Tap: " + p.getLong("minutes", 30) + " min");
+            sub(tile, "Tap: " + p.getLong("sel_minutes", 30) + " min");
         }
         tile.updateTile();
     }

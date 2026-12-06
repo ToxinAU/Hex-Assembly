@@ -26,7 +26,7 @@ public final class ScheduleHelper {
                 .putBoolean("sched_on", true)
                 .putInt("sched_h", hour)
                 .putInt("sched_m", minute)
-                .putInt("sched_target", target)
+                .putInt("sched_targets", Targets.norm(target))
                 .apply();
         scheduleNext(c);
     }

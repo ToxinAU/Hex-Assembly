@@ -8,40 +8,49 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.widget.Toast;
 
-/** Turns a target off: direct API first, accessibility tile tap as fallback. */
+import java.util.ArrayList;
+import java.util.List;
+
+/** Turns the chosen targets off: direct API first, accessibility tile tap as fallback. */
 public final class OffAction {
 
     @SuppressWarnings("deprecation")
-    public static void perform(Context app, int target, String custom) {
-        String name = Targets.NAMES[target];
-        boolean done = false;
-        try {
-            if (target == Targets.BLUETOOTH) {
-                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                if (adapter == null || !adapter.isEnabled()) {
-                    NotificationHelper.showDone(app, name + " was already off");
-                    return;
-                }
-                done = adapter.disable();
-            } else if (target == Targets.WIFI) {
-                WifiManager wifi = (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
-                if (wifi == null || !wifi.isWifiEnabled()) {
-                    NotificationHelper.showDone(app, name + " was already off");
-                    return;
-                }
-                done = wifi.setWifiEnabled(false);
-            }
-        } catch (Throwable ignored) {
-            done = false;
-        }
-        if (done) {
-            NotificationHelper.showDone(app, name + " turned off");
-            BackOnHelper.scheduleIfEnabled(app, target);
-            return;
-        }
-        NotificationHelper.showDone(app, "Timer finished, turning off " + name);
+    public static void perform(Context app, int targets, String custom) {
+        int mask = Targets.norm(targets);
+        int done = 0;
+        int already = 0;
+        int fallback = 0;
 
-        // Hotspot (or a direct call that the phone refused): tap the Quick Settings tile.
+        for (int bit : Targets.BITS) {
+            if (!Targets.has(mask, bit)) continue;
+            try {
+                if (bit == Targets.BLUETOOTH) {
+                    BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+                    if (a == null || !a.isEnabled()) already |= bit;
+                    else if (a.disable()) done |= bit;
+                    else fallback |= bit;
+                } else if (bit == Targets.WIFI) {
+                    WifiManager w = (WifiManager) app.getSystemService(Context.WIFI_SERVICE);
+                    if (w == null || !w.isWifiEnabled()) already |= bit;
+                    else if (w.setWifiEnabled(false)) done |= bit;
+                    else fallback |= bit;
+                } else {
+                    fallback |= bit; // hotspot has no direct API
+                }
+            } catch (Throwable t) {
+                fallback |= bit;
+            }
+        }
+
+        List<String> parts = new ArrayList<>();
+        if (done != 0) parts.add(Targets.name(done) + " turned off");
+        if (already != 0) parts.add(Targets.name(already) + " was already off");
+        if (fallback != 0) parts.add("turning off " + Targets.name(fallback));
+        if (!parts.isEmpty()) NotificationHelper.showDone(app, String.join("; ", parts));
+
+        if (done != 0) BackOnHelper.scheduleIfEnabled(app, done);
+        if (fallback == 0) return;
+
         BtAccessibilityService service = BtAccessibilityService.instance;
         if (service == null) {
             new Handler(Looper.getMainLooper()).post(() ->
@@ -55,10 +64,10 @@ public final class OffAction {
         if (wasOff) {
             PowerManager.WakeLock wl = pm.newWakeLock(
                     PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                    "HexBtOff:wake");
+                    "HexSnooze:wake");
             wl.acquire(15000);
         }
-        service.turnOff(target, custom, wasOff);
+        service.turnOff(fallback, custom, wasOff);
     }
 
     private OffAction() { }

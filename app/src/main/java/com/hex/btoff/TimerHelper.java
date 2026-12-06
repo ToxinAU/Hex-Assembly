@@ -42,7 +42,7 @@ public final class TimerHelper {
                 .putLong("trigger", triggerAt)
                 .putLong("minutes", minutes)
                 .putLong("total_ms", minutes * 60_000L)
-                .putInt("target", target)
+                .putInt("targets", Targets.norm(target))
                 .putString("custom_label", customLabel == null ? "" : customLabel)
                 .remove("waiting_since")
                 .remove("idle_polls")

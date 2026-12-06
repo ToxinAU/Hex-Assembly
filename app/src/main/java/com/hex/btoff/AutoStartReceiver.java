@@ -26,7 +26,7 @@ public class AutoStartReceiver extends BroadcastReceiver {
 
         TimerHelper.start(app,
                 p.getLong("auto_minutes", 30),
-                p.getInt("auto_target", Targets.BLUETOOTH),
+                p.getInt("auto_targets", Targets.BLUETOOTH),
                 p.getString("custom_label", ""));
     }
 }

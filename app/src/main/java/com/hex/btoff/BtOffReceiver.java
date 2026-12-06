@@ -12,7 +12,7 @@ public class BtOffReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         Context app = context.getApplicationContext();
         SharedPreferences prefs = app.getSharedPreferences("hex_bt", Context.MODE_PRIVATE);
-        int target = prefs.getInt("target", Targets.BLUETOOTH);
+        int target = prefs.getInt("targets", Targets.BLUETOOTH);
         String custom = prefs.getString("custom_label", "");
         NotificationHelper.cancelWarning(app);
 

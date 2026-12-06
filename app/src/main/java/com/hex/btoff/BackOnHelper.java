@@ -24,9 +24,10 @@ public final class BackOnHelper {
     }
 
     /** Called after a successful turn-off. Hotspot is not supported. */
-    public static void scheduleIfEnabled(Context c, int target) {
+    public static void scheduleIfEnabled(Context c, int mask) {
         SharedPreferences p = prefs(c);
-        if (!p.getBoolean("back_on", false) || target == Targets.HOTSPOT) return;
+        mask &= Targets.BLUETOOTH | Targets.WIFI;
+        if (!p.getBoolean("back_on", false) || mask == 0) return;
 
         Calendar cal = Calendar.getInstance();
         cal.set(Calendar.HOUR_OF_DAY, p.getInt("back_h", 7));
@@ -36,7 +37,7 @@ public final class BackOnHelper {
         if (cal.getTimeInMillis() <= System.currentTimeMillis() + 1000) {
             cal.add(Calendar.DAY_OF_YEAR, 1);
         }
-        p.edit().putInt("back_target", target).putLong("back_at", cal.getTimeInMillis()).apply();
+        p.edit().putInt("back_targets", mask).putLong("back_at", cal.getTimeInMillis()).apply();
 
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), pending(c));
@@ -64,24 +65,21 @@ public final class BackOnHelper {
     @SuppressWarnings("deprecation")
     public static void turnOn(Context c) {
         SharedPreferences p = prefs(c);
-        int target = p.getInt("back_target", Targets.BLUETOOTH);
+        int mask = p.getInt("back_targets", Targets.BLUETOOTH);
         p.edit().remove("back_at").apply();
 
-        boolean ok = false;
+        int on = 0;
         try {
-            if (target == Targets.BLUETOOTH) {
+            if (Targets.has(mask, Targets.BLUETOOTH)) {
                 BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-                if (a == null || a.isEnabled()) return;
-                ok = a.enable();
-            } else if (target == Targets.WIFI) {
-                WifiManager w = (WifiManager) c.getSystemService(Context.WIFI_SERVICE);
-                if (w == null || w.isWifiEnabled()) return;
-                ok = w.setWifiEnabled(true);
+                if (a != null && !a.isEnabled() && a.enable()) on |= Targets.BLUETOOTH;
             }
-        } catch (Throwable ignored) {
-            ok = false;
-        }
-        if (ok) NotificationHelper.showDone(c, Targets.NAMES[target] + " turned on");
+            if (Targets.has(mask, Targets.WIFI)) {
+                WifiManager w = (WifiManager) c.getSystemService(Context.WIFI_SERVICE);
+                if (w != null && !w.isWifiEnabled() && w.setWifiEnabled(true)) on |= Targets.WIFI;
+            }
+        } catch (Throwable ignored) { }
+        if (on != 0) NotificationHelper.showDone(c, Targets.name(on) + " turned on");
     }
 
     private BackOnHelper() { }

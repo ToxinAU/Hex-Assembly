@@ -2,9 +2,6 @@ package com.hex.btoff;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.TimePickerDialog;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -14,8 +11,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.Editable;
 import android.text.InputType;
-import android.text.format.DateFormat;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,16 +21,15 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
+/** Home: ring, targets, minutes, presets and one button. Everything else is in Settings. */
 public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
@@ -42,18 +39,11 @@ public class MainActivity extends Activity {
     private TextView timeText;
     private TextView subText;
     private View banner;
-    private TextView bannerText;
-    private TextView bannerAction;
-    private TextView[] segments;
+    private TextView[] targetChips;
     private EditText minutesInput;
-    private EditText customLabel;
     private Button primary;
-    private TextView schedSub;
-    private TextView backSub;
-    private TextView autoSub;
-    private Switch autoSwitch;
     private LinearLayout presetRow;
-    private int target;
+    private int sel;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -68,22 +58,22 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("hex_bt", MODE_PRIVATE);
         NotificationHelper.init(this);
-        target = savedInstanceState != null
-                ? savedInstanceState.getInt("sel", prefs.getInt("target", Targets.BLUETOOTH))
-                : prefs.getInt("target", Targets.BLUETOOTH);
+        sel = Targets.norm(prefs.getInt("sel_targets", Targets.BLUETOOTH));
         setContentView(buildUi());
-        if (savedInstanceState == null) {
-            minutesInput.setText(String.valueOf(prefs.getLong("minutes", 30)));
-            customLabel.setText(prefs.getString("custom_label", ""));
-        }
-        styleSegments();
+        minutesInput.setText(String.valueOf(prefs.getLong("sel_minutes", 30)));
+        minutesInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override
+            public void afterTextChanged(Editable e) {
+                try {
+                    long m = Long.parseLong(e.toString().trim());
+                    if (m > 0) prefs.edit().putLong("sel_minutes", m).apply();
+                } catch (NumberFormatException ignored) { }
+            }
+        });
+        styleChips();
         rebuildPresets();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        out.putInt("sel", target);
     }
 
     @Override
@@ -98,101 +88,76 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(ticker);
     }
 
-    // ---------- helpers ----------
+    // ---------- small wrappers ----------
 
-    private int dp(float v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
-    }
-
-    private int color(int res) {
-        return getColor(res);
-    }
-
-    private GradientDrawable shape(int fill, float radiusDp) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
-        g.setCornerRadius(dp(radiusDp));
-        return g;
-    }
+    private int dp(float v) { return Ui.dp(this, v); }
+    private int color(int res) { return getColor(res); }
+    private GradientDrawable shape(int fill, float r) { return Ui.shape(this, fill, r); }
 
     private TextView label(String text, float sp, int colorRes, String family) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextSize(sp);
-        t.setTextColor(color(colorRes));
-        t.setTypeface(Typeface.create(family, Typeface.NORMAL));
-        return t;
+        return Ui.label(this, text, sp, colorRes, family);
     }
 
     private LinearLayout.LayoutParams lp(int w, int h, int top) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
-        p.topMargin = dp(top);
-        return p;
-    }
-
-    private void styleInput(EditText e, String hint) {
-        e.setHint(hint);
-        e.setTextSize(16);
-        e.setTextColor(color(R.color.text));
-        e.setHintTextColor(color(R.color.text_secondary));
-        e.setBackground(shape(color(R.color.surface), 14));
-        e.setPadding(dp(16), dp(14), dp(16), dp(14));
-        e.setSingleLine(true);
+        return Ui.lp(this, w, h, top);
     }
 
     // ---------- UI ----------
 
-    @SuppressWarnings("deprecation")
     private View buildUi() {
         boolean land = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_LANDSCAPE;
         final int pad = dp(20);
         int widthPx = getResources().getDisplayMetrics().widthPixels;
         int contentW = Math.min(widthPx - 2 * pad, dp(land ? 760 : 440));
+        final int match = ViewGroup.LayoutParams.MATCH_PARENT;
+        final int wrap = ViewGroup.LayoutParams.WRAP_CONTENT;
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setGravity(Gravity.CENTER_HORIZONTAL);
         outer.setPadding(pad, pad, pad, pad);
-        outer.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(pad + insets.getSystemWindowInsetLeft(),
-                    pad + insets.getSystemWindowInsetTop(),
-                    pad + insets.getSystemWindowInsetRight(),
-                    pad + insets.getSystemWindowInsetBottom());
-            return insets;
-        });
+        Ui.applyInsets(outer, pad);
 
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        outer.addView(content, new LinearLayout.LayoutParams(
-                contentW, ViewGroup.LayoutParams.WRAP_CONTENT));
+        outer.addView(content, new LinearLayout.LayoutParams(contentW, wrap));
 
-        // Accessibility banner
+        // Header: only the settings button
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        ImageView gear = new ImageView(this);
+        gear.setImageResource(R.drawable.ic_settings);
+        gear.setColorFilter(color(R.color.text_secondary));
+        gear.setPadding(dp(12), dp(12), dp(12), dp(12));
+        gear.setContentDescription("Settings");
+        gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        header.addView(gear, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        content.addView(header, lp(match, wrap, 0));
+
+        // Hotspot banner (only when needed)
         LinearLayout bannerRow = new LinearLayout(this);
-        bannerRow.setOrientation(LinearLayout.HORIZONTAL);
         bannerRow.setGravity(Gravity.CENTER_VERTICAL);
         bannerRow.setBackground(shape(color(R.color.surface), 14));
         bannerRow.setPadding(dp(16), dp(12), dp(16), dp(12));
-        bannerText = label("", 14, R.color.text_secondary, "sans-serif");
-        LinearLayout.LayoutParams btp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        bannerRow.addView(bannerText, btp);
-        bannerAction = label("Enable", 14, R.color.accent, "sans-serif-medium");
-        bannerAction.setPadding(dp(12), dp(8), 0, dp(8));
-        bannerAction.setOnClickListener(v ->
+        bannerRow.addView(label("Hotspot needs the accessibility service", 14,
+                R.color.text_secondary, "sans-serif"),
+                new LinearLayout.LayoutParams(0, wrap, 1f));
+        TextView enable = label("Enable", 14, R.color.accent, "sans-serif-medium");
+        enable.setPadding(dp(12), dp(8), 0, dp(8));
+        enable.setOnClickListener(v ->
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        bannerRow.addView(bannerAction);
+        bannerRow.addView(enable);
         banner = bannerRow;
-        content.addView(banner, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 16));
+        banner.setVisibility(View.GONE);
+        content.addView(banner, lp(match, wrap, 8));
 
-        // Ring block
-        int ringSize = dp(land ? 200 : 230);
+        // Ring
+        int ringSize = dp(land ? 190 : 230);
         FrameLayout ringBox = new FrameLayout(this);
         ring = new RingView(this);
         ring.setColors(color(R.color.track), color(R.color.accent));
         ringBox.addView(ring, new FrameLayout.LayoutParams(ringSize, ringSize));
-
         LinearLayout center = new LinearLayout(this);
         center.setOrientation(LinearLayout.VERTICAL);
         center.setGravity(Gravity.CENTER);
@@ -204,37 +169,35 @@ public class MainActivity extends Activity {
         center.addView(subText);
         ringBox.addView(center, new FrameLayout.LayoutParams(ringSize, ringSize));
 
-        // Controls block
+        // Controls
         LinearLayout controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);
 
         LinearLayout seg = new LinearLayout(this);
-        seg.setOrientation(LinearLayout.HORIZONTAL);
         seg.setBackground(shape(color(R.color.surface), 14));
         seg.setPadding(dp(4), dp(4), dp(4), dp(4));
-        segments = new TextView[Targets.NAMES.length];
-        for (int i = 0; i < segments.length; i++) {
-            final int idx = i;
+        targetChips = new TextView[Targets.NAMES.length];
+        for (int i = 0; i < targetChips.length; i++) {
+            final int bit = Targets.BITS[i];
             TextView t = new TextView(this);
             t.setText(Targets.NAMES[i]);
             t.setTextSize(14);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, dp(10), 0, dp(10));
             t.setOnClickListener(v -> {
-                target = idx;
-                styleSegments();
+                int next = sel ^ bit;
+                if (next == 0) return; // keep at least one
+                sel = next;
+                prefs.edit().putInt("sel_targets", sel).apply();
+                styleChips();
                 refresh();
             });
-            segments[i] = t;
-            seg.addView(t, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            targetChips[i] = t;
+            seg.addView(t, new LinearLayout.LayoutParams(0, wrap, 1f));
         }
-        controls.addView(seg, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+        controls.addView(seg, lp(match, wrap, 0));
 
-        // Quick minutes chips
-        LinearLayout chips = new LinearLayout(this);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout quick = new LinearLayout(this);
         int[] presets = {15, 30, 60, 90};
         for (int i = 0; i < presets.length; i++) {
             final int m = presets[i];
@@ -243,182 +206,49 @@ public class MainActivity extends Activity {
             c.setBackground(shape(color(R.color.surface), 12));
             c.setPadding(0, dp(10), 0, dp(10));
             c.setOnClickListener(v -> minutesInput.setText(String.valueOf(m)));
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, wrap, 1f);
             if (i > 0) cp.leftMargin = dp(8);
-            chips.addView(c, cp);
+            quick.addView(c, cp);
         }
-        controls.addView(chips, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
-
-        // Presets
-        controls.addView(label("Presets", 13, R.color.text_secondary, "sans-serif"),
-                lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 16));
-        HorizontalScrollView presetScroll = new HorizontalScrollView(this);
-        presetScroll.setHorizontalScrollBarEnabled(false);
-        presetRow = new LinearLayout(this);
-        presetRow.setOrientation(LinearLayout.HORIZONTAL);
-        presetScroll.addView(presetRow);
-        controls.addView(presetScroll, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 8));
+        controls.addView(quick, lp(match, wrap, 12));
 
         minutesInput = new EditText(this);
         minutesInput.setId(1001);
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutesInput.setGravity(Gravity.CENTER);
-        styleInput(minutesInput, "Minutes");
-        controls.addView(minutesInput, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+        Ui.styleInput(this, minutesInput, "Minutes");
+        controls.addView(minutesInput, lp(match, wrap, 12));
 
-        // Sleep mode
-        LinearLayout sleepRow = new LinearLayout(this);
-        sleepRow.setOrientation(LinearLayout.HORIZONTAL);
-        sleepRow.setGravity(Gravity.CENTER_VERTICAL);
-        sleepRow.setBackground(shape(color(R.color.surface), 14));
-        sleepRow.setPadding(dp(16), dp(8), dp(12), dp(8));
-        TextView sleepLabel = label("Sleep mode: wait for audio to stop",
-                15, R.color.text, "sans-serif");
-        sleepRow.addView(sleepLabel, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch sleepSwitch = new Switch(this);
-        sleepSwitch.setChecked(prefs.getBoolean("sleep_mode", false));
-        sleepSwitch.setOnCheckedChangeListener((b, on) ->
-                prefs.edit().putBoolean("sleep_mode", on).apply());
-        sleepRow.addView(sleepSwitch);
-        controls.addView(sleepRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+        HorizontalScrollView presetScroll = new HorizontalScrollView(this);
+        presetScroll.setHorizontalScrollBarEnabled(false);
+        presetRow = new LinearLayout(this);
+        presetScroll.addView(presetRow);
+        controls.addView(presetScroll, lp(match, wrap, 12));
 
-        // Daily schedule
-        LinearLayout schedRow = new LinearLayout(this);
-        schedRow.setOrientation(LinearLayout.HORIZONTAL);
-        schedRow.setGravity(Gravity.CENTER_VERTICAL);
-        schedRow.setBackground(shape(color(R.color.surface), 14));
-        schedRow.setPadding(dp(16), dp(10), dp(12), dp(10));
-        LinearLayout schedText = new LinearLayout(this);
-        schedText.setOrientation(LinearLayout.VERTICAL);
-        schedText.addView(label("Daily schedule", 15, R.color.text, "sans-serif"));
-        schedSub = label("", 13, R.color.text_secondary, "sans-serif");
-        schedText.addView(schedSub);
-        schedText.setOnClickListener(v -> pickScheduleTime());
-        schedRow.addView(schedText, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch schedSwitch = new Switch(this);
-        schedSwitch.setChecked(prefs.getBoolean("sched_on", false));
-        schedSwitch.setOnCheckedChangeListener((b, on) -> {
-            if (on) {
-                ScheduleHelper.enable(this, prefs.getInt("sched_h", 23),
-                        prefs.getInt("sched_m", 0), target);
-            } else {
-                ScheduleHelper.disable(this);
-            }
-            refresh();
-        });
-        schedRow.addView(schedSwitch);
-        controls.addView(schedRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
-
-        // Turn back on
-        LinearLayout backRow = new LinearLayout(this);
-        backRow.setOrientation(LinearLayout.HORIZONTAL);
-        backRow.setGravity(Gravity.CENTER_VERTICAL);
-        backRow.setBackground(shape(color(R.color.surface), 14));
-        backRow.setPadding(dp(16), dp(10), dp(12), dp(10));
-        LinearLayout backText = new LinearLayout(this);
-        backText.setOrientation(LinearLayout.VERTICAL);
-        backText.addView(label("Turn back on", 15, R.color.text, "sans-serif"));
-        backSub = label("", 13, R.color.text_secondary, "sans-serif");
-        backText.addView(backSub);
-        backText.setOnClickListener(v -> pickBackTime());
-        backRow.addView(backText, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch backSwitch = new Switch(this);
-        backSwitch.setChecked(prefs.getBoolean("back_on", false));
-        backSwitch.setOnCheckedChangeListener((b, on) -> {
-            prefs.edit().putBoolean("back_on", on).apply();
-            if (!on) BackOnHelper.cancel(this);
-            refresh();
-        });
-        backRow.addView(backSwitch);
-        controls.addView(backRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
-
-        // Auto-start when a device connects
-        LinearLayout autoRow = new LinearLayout(this);
-        autoRow.setOrientation(LinearLayout.HORIZONTAL);
-        autoRow.setGravity(Gravity.CENTER_VERTICAL);
-        autoRow.setBackground(shape(color(R.color.surface), 14));
-        autoRow.setPadding(dp(16), dp(10), dp(12), dp(10));
-        LinearLayout autoText = new LinearLayout(this);
-        autoText.setOrientation(LinearLayout.VERTICAL);
-        autoText.addView(label("Start when device connects", 15, R.color.text, "sans-serif"));
-        autoSub = label("", 13, R.color.text_secondary, "sans-serif");
-        autoText.addView(autoSub);
-        autoText.setOnClickListener(v -> chooseAutoDevice(false));
-        autoRow.addView(autoText, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        autoSwitch = new Switch(this);
-        autoSwitch.setChecked(prefs.getBoolean("auto_on", false));
-        autoSwitch.setOnCheckedChangeListener((b, on) -> {
-            if (on) {
-                if (prefs.getString("auto_addr", "").isEmpty()) {
-                    chooseAutoDevice(true);
-                    return;
-                }
-                saveAutoSettings();
-            }
-            prefs.edit().putBoolean("auto_on", on).apply();
-            refresh();
-        });
-        autoRow.addView(autoSwitch);
-        controls.addView(autoRow, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 12));
-
-        // Advanced
-        customLabel = new EditText(this);
-        customLabel.setId(1002);
-        styleInput(customLabel, "Tile name, e.g. Internet");
-        customLabel.setVisibility(View.GONE);
-        TextView advanced = label("Advanced", 13, R.color.text_secondary, "sans-serif");
-        advanced.setPadding(0, dp(14), 0, dp(6));
-        advanced.setOnClickListener(v -> customLabel.setVisibility(
-                customLabel.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
-        controls.addView(advanced, lp(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0));
-        controls.addView(customLabel, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0));
-
-        // Primary button
         primary = new Button(this);
         primary.setAllCaps(false);
         primary.setTextSize(16);
         primary.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         primary.setStateListAnimator(null);
         primary.setOnClickListener(v -> onPrimary());
-        controls.addView(primary, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(54), 16));
+        controls.addView(primary, lp(match, dp(54), 16));
 
         if (land) {
             LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, wrap, 1f);
             left.rightMargin = dp(12);
             LinearLayout leftWrap = new LinearLayout(this);
             leftWrap.setGravity(Gravity.CENTER);
             leftWrap.addView(ringBox);
             row.addView(leftWrap, left);
-            row.addView(controls, right);
-            content.addView(row, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 16));
+            row.addView(controls, new LinearLayout.LayoutParams(0, wrap, 1f));
+            content.addView(row, lp(match, wrap, 8));
         } else {
-            LinearLayout.LayoutParams rp = lp(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 28);
+            LinearLayout.LayoutParams rp = lp(wrap, wrap, 16);
             rp.gravity = Gravity.CENTER_HORIZONTAL;
             content.addView(ringBox, rp);
-            content.addView(controls, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 28));
+            content.addView(controls, lp(match, wrap, 28));
         }
 
         ScrollView scroll = new ScrollView(this);
@@ -427,32 +257,17 @@ public class MainActivity extends Activity {
         return scroll;
     }
 
-    private void styleSegments() {
-        for (int i = 0; i < segments.length; i++) {
-            boolean sel = i == target;
-            segments[i].setBackground(sel ? shape(color(R.color.accent), 10) : null);
-            segments[i].setTextColor(color(sel ? R.color.accent_text : R.color.text_secondary));
-            segments[i].setTypeface(Typeface.create(
-                    sel ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+    private void styleChips() {
+        for (int i = 0; i < targetChips.length; i++) {
+            boolean on = Targets.has(sel, Targets.BITS[i]);
+            targetChips[i].setBackground(on ? shape(color(R.color.accent), 10) : null);
+            targetChips[i].setTextColor(color(on ? R.color.accent_text : R.color.text_secondary));
+            targetChips[i].setTypeface(Typeface.create(
+                    on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
         }
     }
 
-    // ---------- actions ----------
-
-    private void onPrimary() {
-        if (TimerHelper.triggerAt(this) > 0 || TimerHelper.isWaiting(this)) {
-            TimerHelper.cancel(this);
-        } else {
-            String text = minutesInput.getText().toString().trim();
-            if (text.isEmpty() || text.length() > 5 || Long.parseLong(text) <= 0) {
-                Toast.makeText(this, "Enter minutes", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            TimerHelper.start(this, Long.parseLong(text), target,
-                    customLabel.getText().toString().trim());
-        }
-        refresh();
-    }
+    // ---------- presets ----------
 
     private TextView chip(String text, boolean accent) {
         TextView c = label(text, 14, accent ? R.color.accent : R.color.text, "sans-serif-medium");
@@ -474,11 +289,11 @@ public class MainActivity extends Activity {
             final PresetStore.Preset p = list.get(i);
             TextView c = chip(p.name + " \u00b7 " + p.minutes + "m", false);
             c.setOnClickListener(v -> {
-                target = p.target;
-                styleSegments();
+                sel = Targets.norm(p.target);
+                prefs.edit().putInt("sel_targets", sel).apply();
+                styleChips();
                 minutesInput.setText(String.valueOf(p.minutes));
-                TimerHelper.start(this, p.minutes, p.target,
-                        customLabel.getText().toString().trim());
+                TimerHelper.start(this, p.minutes, sel, prefs.getString("custom_label", ""));
                 refresh();
             });
             c.setOnLongClickListener(v -> {
@@ -513,8 +328,8 @@ public class MainActivity extends Activity {
                 .setTitle("Save preset")
                 .setPositiveButton("Save", (d, w) -> {
                     String n = name.getText().toString().trim();
-                    if (n.isEmpty()) n = Targets.NAMES[target] + " " + minutes + "m";
-                    if (!PresetStore.add(this, n, minutes, target)) {
+                    if (n.isEmpty()) n = Targets.name(sel) + " " + minutes + "m";
+                    if (!PresetStore.add(this, n, minutes, sel)) {
                         Toast.makeText(this, "Maximum " + PresetStore.MAX + " presets",
                                 Toast.LENGTH_SHORT).show();
                     }
@@ -526,67 +341,21 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
-    /** Remembers the current minutes and target for the auto-start. */
-    private void saveAutoSettings() {
-        long m = 30;
-        try {
-            m = Long.parseLong(minutesInput.getText().toString().trim());
-        } catch (NumberFormatException ignored) { }
-        if (m <= 0) m = 30;
-        prefs.edit().putLong("auto_minutes", m).putInt("auto_target", target).apply();
-    }
+    // ---------- actions ----------
 
-    @SuppressWarnings("deprecation")
-    private void chooseAutoDevice(final boolean enableAfter) {
-        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        Set<BluetoothDevice> bonded = adapter == null ? null : adapter.getBondedDevices();
-        if (bonded == null || bonded.isEmpty()) {
-            Toast.makeText(this, "No paired devices. Turn Bluetooth on first.",
-                    Toast.LENGTH_LONG).show();
-            if (enableAfter) autoSwitch.setChecked(false);
-            return;
-        }
-        final List<BluetoothDevice> devices = new ArrayList<>(bonded);
-        final String[] names = new String[devices.size()];
-        for (int i = 0; i < names.length; i++) {
-            String n = devices.get(i).getName();
-            names[i] = n != null ? n : devices.get(i).getAddress();
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("Start timer when this connects")
-                .setItems(names, (d, which) -> {
-                    prefs.edit()
-                            .putString("auto_addr", devices.get(which).getAddress())
-                            .putString("auto_name", names[which])
-                            .putBoolean("auto_on", true)
-                            .apply();
-                    saveAutoSettings();
-                    autoSwitch.setChecked(true);
-                    refresh();
-                })
-                .setOnCancelListener(d -> {
-                    if (enableAfter) autoSwitch.setChecked(false);
-                })
-                .show();
-    }
-
-    private void pickBackTime() {
-        new TimePickerDialog(this, (view, h, m) -> {
-            prefs.edit().putInt("back_h", h).putInt("back_m", m).apply();
-            refresh();
-        }, prefs.getInt("back_h", 7), prefs.getInt("back_m", 0),
-                DateFormat.is24HourFormat(this)).show();
-    }
-
-    private void pickScheduleTime() {
-        new TimePickerDialog(this, (view, h, m) -> {
-            prefs.edit().putInt("sched_h", h).putInt("sched_m", m).apply();
-            if (prefs.getBoolean("sched_on", false)) {
-                ScheduleHelper.enable(this, h, m, target);
+    private void onPrimary() {
+        if (TimerHelper.triggerAt(this) > 0 || TimerHelper.isWaiting(this)) {
+            TimerHelper.cancel(this);
+        } else {
+            String text = minutesInput.getText().toString().trim();
+            if (text.isEmpty() || text.length() > 5 || Long.parseLong(text) <= 0) {
+                Toast.makeText(this, "Enter minutes", Toast.LENGTH_SHORT).show();
+                return;
             }
-            refresh();
-        }, prefs.getInt("sched_h", 23), prefs.getInt("sched_m", 0),
-                DateFormat.is24HourFormat(this)).show();
+            TimerHelper.start(this, Long.parseLong(text), sel,
+                    prefs.getString("custom_label", ""));
+        }
+        refresh();
     }
 
     private boolean isServiceEnabled() {
@@ -608,7 +377,7 @@ public class MainActivity extends Activity {
             timeText.setText(s >= 3600
                     ? String.format("%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
                     : String.format("%02d:%02d", s / 60, s % 60));
-            subText.setText("Turns off " + Targets.NAMES[prefs.getInt("target", 0)]);
+            subText.setText("Turns off " + Targets.name(prefs.getInt("targets", Targets.BLUETOOTH)));
         } else if (waiting) {
             ring.setProgress(0);
             timeText.setText("Waiting");
@@ -616,7 +385,7 @@ public class MainActivity extends Activity {
         } else {
             ring.setProgress(0);
             timeText.setText("Ready");
-            subText.setText(Targets.NAMES[target] + " timer");
+            subText.setText(Targets.name(sel));
         }
 
         boolean active = running || waiting;
@@ -626,32 +395,7 @@ public class MainActivity extends Activity {
                 ? shape(color(R.color.surface), 16)
                 : shape(color(R.color.accent), 16));
 
-        boolean schedOn = prefs.getBoolean("sched_on", false);
-        String time = String.format("%02d:%02d",
-                prefs.getInt("sched_h", 23), prefs.getInt("sched_m", 0));
-        schedSub.setText(schedOn
-                ? time + " every day \u00b7 " + Targets.NAMES[prefs.getInt("sched_target", 0)]
-                : "Tap to set time (" + time + ")");
-
-        boolean backOn = prefs.getBoolean("back_on", false);
-        String backTime = String.format("%02d:%02d",
-                prefs.getInt("back_h", 7), prefs.getInt("back_m", 0));
-        backSub.setText(backOn
-                ? "Back on at " + backTime + " (Bluetooth, Wi-Fi)"
-                : "Tap to set time (" + backTime + ")");
-
-        String autoName = prefs.getString("auto_name", "");
-        autoSub.setText(autoName.isEmpty()
-                ? "Tap to choose a paired device"
-                : autoName + " \u00b7 " + prefs.getLong("auto_minutes", 30) + " min \u00b7 "
-                        + Targets.NAMES[prefs.getInt("auto_target", 0)]);
-
-        // Bluetooth and Wi-Fi are switched off directly; only Hotspot needs accessibility.
-        boolean needAccess = target == Targets.HOTSPOT && !isServiceEnabled();
-        if (needAccess) {
-            bannerText.setText("Hotspot needs the accessibility service");
-            bannerAction.setText("Enable");
-        }
-        banner.setVisibility(needAccess ? View.VISIBLE : View.GONE);
+        banner.setVisibility(Targets.has(sel, Targets.HOTSPOT) && !isServiceEnabled()
+                ? View.VISIBLE : View.GONE);
     }
 }

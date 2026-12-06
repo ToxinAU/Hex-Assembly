@@ -1,10 +1,15 @@
 package com.hex.btoff;
 
-public final class Targets {
-    public static final int BLUETOOTH = 0;
-    public static final int WIFI = 1;
-    public static final int HOTSPOT = 2;
+import java.util.ArrayList;
+import java.util.List;
 
+/** What a timer turns off. A target set is a bit mask, so several can be combined. */
+public final class Targets {
+    public static final int BLUETOOTH = 1;
+    public static final int WIFI = 2;
+    public static final int HOTSPOT = 4;
+
+    public static final int[] BITS = {BLUETOOTH, WIFI, HOTSPOT};
     public static final String[] NAMES = {"Bluetooth", "Wi-Fi", "Hotspot"};
 
     private static final String[][] LABELS = {
@@ -13,8 +18,30 @@ public final class Targets {
             {"Hotspot", "Mobile Hotspot", "Mobile hotspot"}
     };
 
-    public static String[] labels(int target, String custom) {
-        String[] base = LABELS[target];
+    /** Keeps only valid bits; an empty set becomes Bluetooth. */
+    public static int norm(int mask) {
+        mask &= 7;
+        return mask == 0 ? BLUETOOTH : mask;
+    }
+
+    public static boolean has(int mask, int bit) {
+        return (mask & bit) != 0;
+    }
+
+    /** "Bluetooth + Wi-Fi" style name for a set. */
+    public static String name(int mask) {
+        mask = norm(mask);
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < BITS.length; i++) {
+            if (has(mask, BITS[i])) parts.add(NAMES[i]);
+        }
+        return String.join(" + ", parts);
+    }
+
+    /** Quick Settings tile names to look for, for a single bit. */
+    public static String[] labels(int bit, String custom) {
+        int idx = bit == WIFI ? 1 : bit == HOTSPOT ? 2 : 0;
+        String[] base = LABELS[idx];
         if (custom == null || custom.trim().isEmpty()) return base;
         String[] out = new String[base.length + 1];
         out[0] = custom.trim();

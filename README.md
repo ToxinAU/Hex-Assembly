@@ -10,6 +10,12 @@ Bluetooth and Wi-Fi switch off directly, even with the screen off or locked.
 Hotspot has no such API, so it uses an optional Accessibility Service that taps the
 Quick Settings tile (the phone must be unlocked for that).
 
+## Screens
+- **Home** is minimal: the countdown ring, the targets (tap one or more of Bluetooth, Wi-Fi, Hotspot),
+  minutes, presets and one Start button. The gear icon opens **Settings**.
+- **Settings** holds Sleep mode, Daily schedule, Turn back on, Start when device connects, the
+  accessibility shortcut and the optional tile name.
+
 ## Use
 1. Install the APK and open the app. For Hotspot only, enable the accessibility service when asked.
 2. Pick Bluetooth, Wi-Fi or Hotspot. Enter minutes (or tap 15m / 30m / 60m) and tap **Start timer**.
@@ -47,6 +53,9 @@ Wi-Fi off, it turns it on again at the next occurrence of that time. Hotspot is 
 ## Warning
 One minute before the timer ends you get a heads-up notification with **+10 min** and **Cancel**
 (only for timers longer than a minute).
+
+## Several targets at once
+Select more than one chip on Home (for example Bluetooth + Wi-Fi) and one timer turns them all off.
 
 ## Presets
 Set a target and minutes, tap **+ Save current**, and give it a name (for example "Sleep 45m").
