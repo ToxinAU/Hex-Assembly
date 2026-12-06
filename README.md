@@ -54,6 +54,10 @@ Wi-Fi off, it turns it on again at the next occurrence of that time. Hotspot is 
 One minute before the timer ends you get a heads-up notification with **+10 min** and **Cancel**
 (only for timers longer than a minute).
 
+## Widget
+Long-press the home screen, choose Widgets, and add **Hex Snooze**. It shows the target and minutes
+selected on Home; one tap starts the timer, and while it runs it shows a live countdown and one tap cancels.
+
 ## History
 Settings, then **History**, lists the last 50 events (timer started, extended or cancelled, and what was
 turned off or on) so you can check that it worked overnight. **Clear** empties it.

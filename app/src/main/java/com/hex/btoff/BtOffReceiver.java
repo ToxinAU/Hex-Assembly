@@ -27,6 +27,7 @@ public class BtOffReceiver extends BroadcastReceiver {
                     prefs.edit().remove("trigger")
                             .putLong("waiting_since", now).putInt("idle_polls", 0).apply();
                     NotificationHelper.showWaiting(app);
+                    TimerWidget.updateAll(app);
                     TimerHelper.scheduleAt(app, now + 20_000L);
                     return;
                 }
@@ -42,6 +43,7 @@ public class BtOffReceiver extends BroadcastReceiver {
         }
         prefs.edit().remove("trigger").remove("waiting_since").remove("idle_polls").apply();
         NotificationHelper.cancelRunning(app);
+        TimerWidget.updateAll(app);
 
         OffAction.perform(app, target, custom);
     }

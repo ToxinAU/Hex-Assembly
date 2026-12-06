@@ -2,4 +2,5 @@
     <string name="app_name">Hex Snooze</string>
     <string name="service_description">Used only to tap the Bluetooth tile when your timer ends.</string>
     <string name="tile_label">Hex Snooze</string>
+    <string name="widget_desc">Start or cancel your timer with one tap</string>
 </resources>

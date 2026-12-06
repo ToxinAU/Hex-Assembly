@@ -50,6 +50,7 @@ public final class TimerHelper {
         scheduleWarn(c, triggerAt);
         NotificationHelper.cancelWarning(c);
         NotificationHelper.showRunning(c);
+        TimerWidget.updateAll(c);
         HistoryStore.add(c, "Timer started: " + minutes + " min, "
                 + Targets.name(Targets.norm(target)));
     }
@@ -70,6 +71,7 @@ public final class TimerHelper {
         NotificationHelper.cancelWarning(c);
         NotificationHelper.showRunning(c);
         HistoryStore.add(c, "Timer extended by " + minutes + " min");
+        TimerWidget.updateAll(c);
     }
 
     public static void cancel(Context c) {
@@ -80,6 +82,7 @@ public final class TimerHelper {
         NotificationHelper.cancelWarning(c);
         prefs(c).edit().remove("trigger").remove("waiting_since").remove("idle_polls").apply();
         NotificationHelper.cancelRunning(c);
+        TimerWidget.updateAll(c);
     }
 
     /** Schedules the receiver to run again at the given time (used for sleep-mode polling). */
