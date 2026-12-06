@@ -13,7 +13,8 @@ Quick Settings tile (the phone must be unlocked for that).
 ## Screens
 - **Home** is minimal: the countdown ring, the targets (tap one or more of Bluetooth, Wi-Fi, Hotspot),
   minutes, presets and one Start button. The gear icon opens **Settings**.
-- **Settings** holds Sleep mode, Daily schedule, Turn back on, Start when device connects, the
+- **Settings** holds Sleep mode, Safety guards, Per-target timers, Schedules (up to 4),
+  Turn back on, Start when device connects, Idle auto-off, Start when charging, the
   accessibility shortcut and the optional tile name.
 
 ## Use
@@ -46,6 +47,18 @@ Switch on **Start when device connects** and choose a paired headphone or speake
 the timer starts by itself using the minutes and target that were set when you chose the device
 (tap the row again to update them). A timer that is already running is not replaced.
 
+## Idle auto-off
+Switch on **Idle auto-off** and pick how long a target may sit unused (5, 10, 15 or 30 minutes,
+default 10). Bluetooth turns off when it is on but no device is connected, Wi-Fi when it is on
+but not connected to a network, and Hotspot when it is on with no client connected. The check
+runs every 5 minutes and also resets when a device connects or disconnects.
+
+## Safety guards
+Safety guards are on by default. A turn-off is skipped (and retried every 5 minutes, for up to
+60 minutes) while you are in a call, while audio is playing, or when an alarm is due in the
+next 10 minutes (the alarm guard only blocks Bluetooth, which may play the alarm). When
+Sleep mode is on, the audio guard is skipped because Sleep mode already waits for audio to stop.
+
 ## Turn back on
 Switch on **Turn back on** and pick a time (for example 07:00). After Hex Snooze turns Bluetooth or
 Wi-Fi off, it turns it on again at the next occurrence of that time. Hotspot is not supported.
@@ -74,9 +87,24 @@ Select more than one chip on Home (for example Bluetooth + Wi-Fi) and one timer 
 Set a target and minutes, tap **+ Save current**, and give it a name (for example "Sleep 45m").
 Tapping a preset chip starts that timer at once. Long-press a chip to delete it. Up to 8 presets.
 
-## Daily schedule
-Switch on **Daily schedule**, tap it to pick a time, and the selected target (Bluetooth, Wi-Fi
-or Hotspot) is turned off at that time every day. It is set up again after a reboot or update.
+## Schedules (up to 4)
+Open **Schedules** in Settings and tap **Add** (up to 4). Tap a schedule to pick its time, the
+target(s) it turns off, and the days it runs (Mon-Fri, Weekend, individual days, or every day).
+Tap the switch on a row to turn that schedule on or off; long-press a row to delete it.
+Schedules are set up again after a reboot or update. An old single daily schedule is
+migrated to one schedule automatically.
+
+## Per-target timers
+Switch on **Per-target timers** in Settings and tap the row to set different minutes for
+Bluetooth, Wi-Fi and Hotspot (default 30 each). When more than one target is selected on Home,
+Start begins one timer per target instead of one shared timer; the Home ring shows the
+earliest turn-off. With a single target, or with this switch off, the old shared timer is used.
+
+## Start when charging
+Switch on **Start timer when charging** and tap the row to set the minutes and targets
+(default 30 minutes, using the targets selected on Home at that time). Plugging the charger
+in starts that timer (unless one is already running); unplugging cancels only that
+charging-started timer, not a timer you started by hand.
 
 ## Notification
 While a timer runs, an ongoing notification shows the live countdown with **+10 min** and
@@ -96,6 +124,10 @@ MIT, see [LICENSE](LICENSE).
 ## Notes
 - Phone brands name Quick Settings tiles differently (for example "Internet" on Pixel).
   If the fallback tap misses, type your tile name in the Advanced field.
-- Hotspot state has no public API, so the timer always taps the tile; if the hotspot is already off, it would turn it on.
+- Hotspot state has no public API, so it is read by reflection (`isWifiApEnabled` /
+  `getWifiApState`). Before tapping the tile the app checks the state: if the hotspot is
+  already off it is left alone and never tapped; if the state cannot be read, the tap is
+  skipped so it cannot turn the hotspot on by mistake. After a tap the app verifies the
+  state after about 1.5 seconds and retries the tap once if it is still on.
 - Because it targets API 28, the app cannot be published on Google Play. Sideloading and F-Droid are fine.
 - If a direct call is refused by your phone, the app falls back to the accessibility method.

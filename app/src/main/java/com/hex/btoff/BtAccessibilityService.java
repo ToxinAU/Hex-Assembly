@@ -46,7 +46,9 @@ public class BtAccessibilityService extends AccessibilityService {
                     .getSystemService(Context.WIFI_SERVICE);
             return w != null && w.isWifiEnabled();
         }
-        return true; // hotspot state has no public API, so always try
+        // Hotspot: check the real state; unknown is treated as off (safe default: do not tap).
+        Boolean on = HotspotHelper.isHotspotOn(getApplicationContext());
+        return on == Boolean.TRUE;
     }
 
     /** mask = targets to turn off; lockAfter = true when the screen was off before. */
@@ -76,6 +78,11 @@ public class BtAccessibilityService extends AccessibilityService {
     }
 
     private void clickTile(String[] labels, int bit, int attempt, Runnable done) {
+        clickTile(labels, bit, attempt, done, true);
+    }
+
+    private void clickTile(String[] labels, int bit, int attempt, Runnable done,
+            boolean verifyHotspot) {
         boolean clicked = false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
 
@@ -95,7 +102,7 @@ public class BtAccessibilityService extends AccessibilityService {
         }
 
         if (!clicked && attempt < 3) {
-            handler.postDelayed(() -> clickTile(labels, bit, attempt + 1, done), 600);
+            handler.postDelayed(() -> clickTile(labels, bit, attempt + 1, done, verifyHotspot), 600);
             return;
         }
 
@@ -106,6 +113,26 @@ public class BtAccessibilityService extends AccessibilityService {
                 handler.postDelayed(done, 600);
             }, 1000);
             return;
+        }
+        if (clicked && bit == Targets.HOTSPOT && verifyHotspot) {
+            // Verify after ~1.5 s; retry the tap once if it is still on.
+            handler.postDelayed(() -> verifyHotspot(labels, bit, done, false), 1500);
+            return;
+        }
+        done.run();
+    }
+
+    private void verifyHotspot(String[] labels, int bit, Runnable done, boolean retried) {
+        Boolean on = HotspotHelper.isHotspotOn(getApplicationContext());
+        if (on == Boolean.TRUE && !retried) {
+            clickTile(labels, bit, 0,
+                    () -> verifyHotspot(labels, bit, done, true), false);
+            return;
+        }
+        if (on == Boolean.TRUE) {
+            HistoryStore.add(getApplicationContext(), "Hotspot still on \u2014 tap may have missed");
+        } else if (on == Boolean.FALSE) {
+            HistoryStore.add(getApplicationContext(), "Hotspot turned off");
         }
         done.run();
     }

@@ -346,6 +346,10 @@ public class MainActivity extends Activity {
     private void onPrimary() {
         if (TimerHelper.triggerAt(this) > 0 || TimerHelper.isWaiting(this)) {
             TimerHelper.cancel(this);
+        } else if (prefs.getBoolean("per_target_on", false)
+                && Integer.bitCount(sel) > 1) {
+            // Per-target timers: one alarm per target, each with its own minutes.
+            TimerHelper.startPerTarget(this, sel);
         } else {
             String text = minutesInput.getText().toString().trim();
             if (text.isEmpty() || text.length() > 5 || Long.parseLong(text) <= 0) {
@@ -377,7 +381,10 @@ public class MainActivity extends Activity {
             timeText.setText(s >= 3600
                     ? String.format("%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
                     : String.format("%02d:%02d", s / 60, s % 60));
-            subText.setText("Turns off " + Targets.name(prefs.getInt("targets", Targets.BLUETOOTH)));
+            int earliestBit = TimerHelper.earliestPtBit(this);
+            subText.setText(earliestBit != 0
+                    ? "Turns off " + Targets.name(earliestBit) + " first"
+                    : "Turns off " + Targets.name(prefs.getInt("targets", Targets.BLUETOOTH)));
         } else if (waiting) {
             ring.setProgress(0);
             timeText.setText("Waiting");

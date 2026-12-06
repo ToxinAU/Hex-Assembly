@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.text.format.DateFormat;
 import android.view.Gravity;
@@ -40,6 +41,9 @@ public class SettingsActivity extends Activity {
     private TextView autoSub;
     private TextView accSub;
     private TextView histSub;
+    private TextView idleSub;
+    private TextView perTargetSub;
+    private TextView chargeSub;
     private Switch autoSwitch;
 
     @Override
@@ -126,22 +130,28 @@ public class SettingsActivity extends Activity {
         add(content, row("Sleep mode",
                 sub("Wait for audio to stop before turning off"), sleep, null), 8);
 
+        Switch safety = new Switch(this);
+        safety.setChecked(prefs.getBoolean("safety_on", true));
+        safety.setOnCheckedChangeListener((b, on) ->
+                prefs.edit().putBoolean("safety_on", on).apply());
+        add(content, row("Safety guards",
+                sub("Don't turn off during a call, audio playing or an alarm"),
+                safety, null), 8);
+
+        perTargetSub = sub("");
+        Switch perTarget = new Switch(this);
+        perTarget.setChecked(prefs.getBoolean("per_target_on", false));
+        perTarget.setOnCheckedChangeListener((b, on) ->
+                prefs.edit().putBoolean("per_target_on", on).apply());
+        add(content, row("Per-target timers", perTargetSub, perTarget,
+                v -> pickPerTargetMinutes()), 8);
+
         // Automation
         add(content, label("Automation", 13, R.color.text_secondary), 20);
 
         schedSub = sub("");
-        Switch schedSwitch = new Switch(this);
-        schedSwitch.setChecked(prefs.getBoolean("sched_on", false));
-        schedSwitch.setOnCheckedChangeListener((b, on) -> {
-            if (on) {
-                ScheduleHelper.enable(this, prefs.getInt("sched_h", 23),
-                        prefs.getInt("sched_m", 0), schedTargets());
-            } else {
-                ScheduleHelper.disable(this);
-            }
-            refresh();
-        });
-        add(content, row("Daily schedule", schedSub, schedSwitch, v -> pickScheduleTime()), 8);
+        add(content, row("Schedules", schedSub, null, v ->
+                startActivity(new Intent(this, SchedulesActivity.class))), 8);
 
         backSub = sub("");
         Switch backSwitch = new Switch(this);
@@ -169,6 +179,28 @@ public class SettingsActivity extends Activity {
         });
         add(content, row("Start when device connects", autoSub, autoSwitch,
                 v -> chooseAutoDevice(false)), 8);
+
+        idleSub = sub("");
+        Switch idleSwitch = new Switch(this);
+        idleSwitch.setChecked(prefs.getBoolean("idle_on", false));
+        idleSwitch.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean("idle_on", on).apply();
+            if (on) IdleHelper.schedule(this);
+            else IdleHelper.cancel(this);
+            refresh();
+        });
+        add(content, row("Idle auto-off", idleSub, idleSwitch, v -> pickIdle()), 8);
+
+        chargeSub = sub("");
+        Switch chargeSwitch = new Switch(this);
+        chargeSwitch.setChecked(prefs.getBoolean("charge_on", false));
+        chargeSwitch.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean("charge_on", on).apply();
+            if (!on) prefs.edit().putBoolean("charge_started", false).apply();
+            refresh();
+        });
+        add(content, row("Start timer when charging", chargeSub, chargeSwitch,
+                v -> pickCharge()), 8);
 
         // History
         add(content, label("Activity", 13, R.color.text_secondary), 20);
@@ -220,10 +252,6 @@ public class SettingsActivity extends Activity {
         return Targets.norm(prefs.getInt("sel_targets", Targets.BLUETOOTH));
     }
 
-    private int schedTargets() {
-        return Targets.norm(prefs.getInt("sched_targets", selTargets()));
-    }
-
     private String fmt(int h, int m) {
         return String.format("%02d:%02d", h, m);
     }
@@ -245,27 +273,103 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
-    private void pickScheduleTime() {
-        new TimePickerDialog(this, (view, h, m) -> {
-            prefs.edit().putInt("sched_h", h).putInt("sched_m", m).apply();
-            chooseTargets(schedTargets(), mask -> {
-                prefs.edit().putInt("sched_targets", mask).apply();
-                if (prefs.getBoolean("sched_on", false)) {
-                    ScheduleHelper.enable(this, h, m, mask);
-                }
-                refresh();
-            });
-            refresh();
-        }, prefs.getInt("sched_h", 23), prefs.getInt("sched_m", 0),
-                DateFormat.is24HourFormat(this)).show();
-    }
-
     private void pickBackTime() {
         new TimePickerDialog(this, (view, h, m) -> {
             prefs.edit().putInt("back_h", h).putInt("back_m", m).apply();
             refresh();
         }, prefs.getInt("back_h", 7), prefs.getInt("back_m", 0),
                 DateFormat.is24HourFormat(this)).show();
+    }
+
+    private void pickIdle() {
+        final int[] options = {5, 10, 15, 30};
+        final String[] names = {"5 min", "10 min", "15 min", "30 min"};
+        long current = prefs.getLong("idle_minutes", 10);
+        int checked = 1;
+        for (int i = 0; i < options.length; i++) {
+            if (options[i] == current) checked = i;
+        }
+        final int[] selected = {checked};
+        new AlertDialog.Builder(this)
+                .setTitle("Turn off after idle for")
+                .setSingleChoiceItems(names, checked, (d, which) -> selected[0] = which)
+                .setPositiveButton("OK", (d, w) -> {
+                    prefs.edit().putLong("idle_minutes", options[selected[0]]).apply();
+                    chooseTargets(
+                        Targets.norm(prefs.getInt("idle_targets",
+                                Targets.BLUETOOTH | Targets.WIFI)),
+                        mask -> {
+                            prefs.edit().putInt("idle_targets", mask).apply();
+                            if (prefs.getBoolean("idle_on", false)) {
+                                IdleHelper.schedule(this);
+                            }
+                            refresh();
+                        });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void pickCharge() {
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setText(String.valueOf(prefs.getLong("charge_minutes", 30)));
+        input.setSingleLine(true);
+        new AlertDialog.Builder(this)
+                .setTitle("Minutes when charging starts")
+                .setView(input, dp(20), dp(8), dp(20), 0)
+                .setPositiveButton("OK", (d, w) -> {
+                    try {
+                        long m = Long.parseLong(input.getText().toString().trim());
+                        if (m > 0) prefs.edit().putLong("charge_minutes", m).apply();
+                    } catch (NumberFormatException ignored) { }
+                    chooseTargets(
+                            Targets.norm(prefs.getInt("charge_targets", selTargets())),
+                            mask -> {
+                                prefs.edit().putInt("charge_targets", mask).apply();
+                                refresh();
+                            });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void pickPerTargetMinutes() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        final EditText[] inputs = new EditText[Targets.BITS.length];
+        for (int i = 0; i < Targets.BITS.length; i++) {
+            TextView l = label(Targets.NAMES[i] + " (minutes)", 14, R.color.text_secondary);
+            box.addView(l);
+            EditText e = new EditText(this);
+            e.setInputType(InputType.TYPE_CLASS_NUMBER);
+            e.setText(String.valueOf(TimerHelper.perTargetMinutes(this, Targets.BITS[i])));
+            e.setSingleLine(true);
+            box.addView(e);
+            inputs[i] = e;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Per-target minutes")
+                .setView(box)
+                .setPositiveButton("OK", (d, w) -> {
+                    SharedPreferences.Editor ed = prefs.edit();
+                    for (int i = 0; i < Targets.BITS.length; i++) {
+                        try {
+                            long m = Long.parseLong(inputs[i].getText().toString().trim());
+                            if (m > 0) {
+                                String key = Targets.BITS[i] == Targets.WIFI ? "per_wifi_min"
+                                        : Targets.BITS[i] == Targets.HOTSPOT ? "per_hotspot_min"
+                                        : "per_bt_min";
+                                ed.putLong(key, m);
+                            }
+                        } catch (NumberFormatException ignored) { }
+                    }
+                    ed.apply();
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     /** Remembers the minutes and targets chosen on Home for the auto-start. */
@@ -317,10 +421,13 @@ public class SettingsActivity extends Activity {
     }
 
     private void refresh() {
-        String st = fmt(prefs.getInt("sched_h", 23), prefs.getInt("sched_m", 0));
-        schedSub.setText(prefs.getBoolean("sched_on", false)
-                ? st + " every day \u00b7 " + Targets.name(schedTargets())
-                : "Tap to set time (" + st + ")");
+        List<ScheduleStore.Schedule> schedules = ScheduleStore.load(this);
+        int enabled = 0;
+        for (ScheduleStore.Schedule s : schedules) if (s.enabled) enabled++;
+        schedSub.setText(schedules.isEmpty()
+                ? "Tap to add"
+                : schedules.size() + (schedules.size() == 1 ? " schedule" : " schedules")
+                        + " \u00b7 " + enabled + " on");
 
         String bt = fmt(prefs.getInt("back_h", 7), prefs.getInt("back_m", 0));
         backSub.setText(prefs.getBoolean("back_on", false)
@@ -332,6 +439,23 @@ public class SettingsActivity extends Activity {
                 ? "Tap to choose a paired device"
                 : an + " \u00b7 " + prefs.getLong("auto_minutes", 30) + " min \u00b7 "
                         + Targets.name(prefs.getInt("auto_targets", Targets.BLUETOOTH)));
+
+        idleSub.setText(prefs.getBoolean("idle_on", false)
+                ? prefs.getLong("idle_minutes", 10) + " min idle \u00b7 "
+                        + Targets.name(Targets.norm(prefs.getInt("idle_targets",
+                                Targets.BLUETOOTH | Targets.WIFI)))
+                : "Tap to set (" + prefs.getLong("idle_minutes", 10) + " min)");
+
+        perTargetSub.setText(prefs.getBoolean("per_target_on", false)
+                ? "Bluetooth " + TimerHelper.perTargetMinutes(this, Targets.BLUETOOTH)
+                        + "m \u00b7 Wi-Fi " + TimerHelper.perTargetMinutes(this, Targets.WIFI)
+                        + "m \u00b7 Hotspot " + TimerHelper.perTargetMinutes(this, Targets.HOTSPOT) + "m"
+                : "Tap to set minutes per target");
+
+        chargeSub.setText(prefs.getBoolean("charge_on", false)
+                ? prefs.getLong("charge_minutes", 30) + " min \u00b7 "
+                        + Targets.name(Targets.norm(prefs.getInt("charge_targets", selTargets())))
+                : "Tap to set (" + prefs.getLong("charge_minutes", 30) + " min)");
 
         int events = HistoryStore.load(this).size();
         histSub.setText(events == 0 ? "No events yet" : events + " recent events");

@@ -31,6 +31,10 @@
             android:name=".HistoryActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".SchedulesActivity"
+            android:exported="false" />
+
         <service
             android:name=".BtAccessibilityService"
             android:exported="true"
@@ -93,6 +97,26 @@
         <receiver
             android:name=".ScheduleReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".IdleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+                <action android:name="android.net.wifi.WIFI_STATE_CHANGED" />
+                <action android:name="android.net.wifi.NETWORK_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".ChargeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".BootReceiver"

@@ -15,11 +15,23 @@ import java.util.List;
 public final class OffAction {
 
     @SuppressWarnings("deprecation")
-    public static void perform(Context app, int targets, String custom) {
+    public static boolean perform(Context app, int targets, String custom) {
         int mask = Targets.norm(targets);
+
+        // Safety guards: defer the whole turn-off and retry in 5 minutes (max 60 min).
+        String reason = SafetyGuard.blockReason(app, mask);
+        if (reason != null) {
+            SafetyGuard.savePending(app, mask, custom);
+            NotificationHelper.showDone(app,
+                    "Skipped \u2014 " + reason + ", will retry in 5 min");
+            TimerHelper.scheduleAt(app, System.currentTimeMillis() + 5 * 60_000L);
+            return false;
+        }
+
         int done = 0;
         int already = 0;
         int fallback = 0;
+        boolean hotspotUnknown = false;
 
         for (int bit : Targets.BITS) {
             if (!Targets.has(mask, bit)) continue;
@@ -35,7 +47,15 @@ public final class OffAction {
                     else if (w.setWifiEnabled(false)) done |= bit;
                     else fallback |= bit;
                 } else {
-                    fallback |= bit; // hotspot has no direct API
+                    // Hotspot: check the state first, never tap blindly.
+                    Boolean on = HotspotHelper.isHotspotOn(app);
+                    if (on == Boolean.FALSE) {
+                        already |= bit; // already off: never fall through to the tile tap
+                    } else if (on == Boolean.TRUE) {
+                        fallback |= bit; // on: tap the tile as before
+                    } else {
+                        hotspotUnknown = true; // unknown: do not tap, it might turn it on
+                    }
                 }
             } catch (Throwable t) {
                 fallback |= bit;
@@ -46,31 +66,35 @@ public final class OffAction {
         if (done != 0) parts.add(Targets.name(done) + " turned off");
         if (already != 0) parts.add(Targets.name(already) + " was already off");
         if (fallback != 0) parts.add("turning off " + Targets.name(fallback));
+        if (hotspotUnknown) {
+            parts.add("Hotspot state unknown \u2014 skipped tile tap so it won't turn on by mistake");
+        }
         if (!parts.isEmpty()) NotificationHelper.showDone(app, String.join("; ", parts));
 
         if (done != 0) {
             StatsStore.onTurnedOff(app, done);
             BackOnHelper.scheduleIfEnabled(app, done);
         }
-        if (fallback == 0) return;
+        if (fallback == 0) return true;
 
         BtAccessibilityService service = BtAccessibilityService.instance;
         if (service == null) {
             new Handler(Looper.getMainLooper()).post(() ->
                     Toast.makeText(app, "Enable the accessibility service first",
                             Toast.LENGTH_LONG).show());
-            return;
+            return true;
         }
 
         PowerManager pm = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
-        boolean wasOff = !pm.isInteractive();
-        if (wasOff) {
+        boolean wasOff = pm != null && !pm.isInteractive();
+        if (wasOff && pm != null) {
             PowerManager.WakeLock wl = pm.newWakeLock(
                     PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
                     "HexSnooze:wake");
             wl.acquire(15000);
         }
         service.turnOff(fallback, custom, wasOff);
+        return true;
     }
 
     private OffAction() { }
