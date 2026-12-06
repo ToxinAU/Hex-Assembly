@@ -1,151 +1,138 @@
-<p align="center"><img src="docs/logo.png" width="96" alt="Hex Snooze logo"></p>
+<p align="center">
+  <img src="docs/logo.png" width="96" alt="Hex Snooze logo">
+</p>
 
-# Hex Snooze
+<h1 align="center">Hex Snooze</h1>
 
-Personal Android app that turns Bluetooth, Wi-Fi, Hotspot or Mobile Data off after a timer (Android 15, Java, no dependencies).
+<p align="center">
+  <strong>Turn Bluetooth, Wi-Fi, Hotspot, or Mobile Data off automatically — after a timer, on a schedule, or when they're no longer needed.</strong>
+</p>
 
-No other app is needed. The app targets Android 9 (API 28) on purpose: on Android 15 that
-keeps `BluetoothAdapter.disable()` and `WifiManager.setWifiEnabled(false)` working, so
-Bluetooth and Wi-Fi switch off directly, even with the screen off or locked.
-Hotspot has no such API, so it uses an optional Accessibility Service that taps the
-Quick Settings tile (the phone must be unlocked for that). Mobile Data is the same:
-its direct toggle needs a system-only permission most phones refuse, so it also
-falls back to tapping the Quick Settings tile.
+<p align="center">
+  <a href="https://github.com/ToxinAU/Hex-Assembly/releases"><img src="https://img.shields.io/github/v/release/ToxinAU/Hex-Assembly?label=latest%20release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/platform-Android%209%2B-green.svg" alt="Android 9+">
+  <img src="https://img.shields.io/badge/language-Java-orange.svg" alt="Java">
+  <img src="https://img.shields.io/badge/dependencies-none-lightgrey.svg" alt="No dependencies">
+</p>
+
+---
+
+## What it is
+
+Hex Snooze is a small, focused Android app that switches radios off for you so you don't have to remember to. Set a timer before bed, schedule a nightly switch-off, or let the app notice that Bluetooth has been sitting unused — and it handles the rest.
+
+It is written in plain Java with **zero dependencies**, and it deliberately targets Android 9 (API 28). On Android 15 that keeps the direct switch-off calls working, so Bluetooth and Wi-Fi turn off reliably even with the screen off or locked.
+
+> **No account. No ads. No tracking. No internet permission.** Everything runs on your phone.
+
+## Features
+
+| Feature | What it does |
+| --- | --- |
+| **Sleep timer** | Turn off one or more targets after 15, 30, 60, or 90 minutes — or any number you type. |
+| **Per-target timers** | Give Bluetooth, Wi-Fi, Hotspot, and Mobile Data different countdowns. |
+| **Presets** | Save up to 8 named presets ("Sleep 45m") and start one with a single tap. |
+| **Schedules** | Up to 4 daily schedules, each with its own time, targets, and days (weekdays, weekends, or custom). |
+| **Idle auto-off** | Turn a target off after it sits unused for 5–30 minutes (default 10). |
+| **Battery trigger** | Turn targets off when the battery drops below a level you choose (default 20%), and back on when it recovers or you plug in. |
+| **Start when charging** | Plugging the charger in starts a timer automatically. |
+| **Start when a device connects** | Connecting a chosen headphone or speaker starts a timer automatically. |
+| **Sleep mode** | Never cuts your audio — waits until playback has stopped before switching off. |
+| **Safety guards** | Skips the switch-off during a call, while audio is playing, or when an alarm is due soon, and retries later. |
+| **Turn back on** | Switch Bluetooth, Wi-Fi, or Mobile Data back on at a time you choose (e.g. 07:00). |
+| **Widget & Quick Settings tile** | Start or cancel the timer from your home screen or Quick Settings, with a live countdown. |
+| **History & stats** | Last 50 events plus a count of switch-offs and an estimate of time kept off. |
+
+## Quick start
+
+1. Download the latest APK from the [**Releases**](https://github.com/ToxinAU/Hex-Assembly/releases) page (`HexSnooze-vX.Y.N.apk`) and install it.
+2. Pick your targets — Bluetooth, Wi-Fi, Hotspot, Mobile Data — enter the minutes, and tap **Start timer**.
+3. For Hotspot and Mobile Data only: enable the accessibility service when asked. Those two have no direct switch-off API, so the app taps their Quick Settings tile instead (details below).
+
+That's it. Everything else — schedules, idle detection, battery trigger — is optional and lives in **Settings** (gear icon).
+
+## How it works
+
+**Direct switch-off (Bluetooth, Wi-Fi).** Because the app targets API 28, `BluetoothAdapter.disable()` and `WifiManager.setWifiEnabled(false)` still work on Android 15, even with the screen off or locked.
+
+**Quick Settings tap (Hotspot, Mobile Data).** These have no public switch-off API, so the app uses an optional Accessibility Service to tap the tile. Before tapping, it reads the current state by reflection and **never taps blindly**:
+
+- Already off → left alone, never tapped.
+- State can't be read → tap skipped, so it can't switch the radio *on* by mistake.
+- After a tap, the state is verified and the tap is retried once if it didn't take.
+
+For Mobile Data, the direct toggle needs the system-only `MODIFY_PHONE_STATE` permission, which most phones refuse — so the tile tap is the normal path there.
 
 ## Screens
-- **Home** is minimal: the countdown ring, the targets (tap one or more of Bluetooth, Wi-Fi, Hotspot,
-  Mobile Data), minutes, presets and one Start button. The gear icon opens **Settings**.
-- **Settings** holds Sleep mode, Safety guards, Per-target timers, Schedules (up to 4),
-  Turn back on, Start when device connects, Idle auto-off, Start when charging, Battery trigger, the
-  accessibility shortcut and the optional tile name.
 
-## Use
-1. Install the APK and open the app. For Hotspot and Mobile Data only, enable the accessibility service when asked.
-2. Pick Bluetooth, Wi-Fi, Hotspot or Mobile Data. Enter minutes (or tap 15m / 30m / 60m) and tap **Start timer**.
+- **Home** — countdown ring, target chips, minutes, presets, one Start/Cancel button.
+- **Settings** — Sleep mode, Safety guards, Per-target timers, Schedules, Turn back on, Start when device connects, Idle auto-off, Start when charging, Battery trigger, accessibility shortcut, and the optional tile name.
+- **History** — the last 50 events with stats at the top.
+
+## Details
+
+### Sleep mode
+When the timer ends, the app waits until music or video has stopped — two quiet checks 20 seconds apart, up to 60 minutes — then switches the target off.
+
+### Safety guards
+On by default. A switch-off is skipped, and retried every 5 minutes for up to 60 minutes, while you are in a call, while audio is playing, or when an alarm is due within 10 minutes (the alarm guard only blocks Bluetooth, which may play the alarm). When Sleep mode is on, the audio guard is skipped because Sleep mode already waits for audio to stop.
+
+### Schedules
+Open **Schedules** in Settings and tap **Add** (up to 4). Each schedule has its own time, targets, and days. Tap a row to edit it, use its switch to pause it, long-press to delete it. Schedules are restored after a reboot or app update.
+
+### Battery trigger
+Pick a battery level (10–30%, default 20%) and targets (default Bluetooth + Wi-Fi). When the battery drops to that level, the targets that are on switch off. They come back on when the battery recovers 10 points above the level, or when you plug in and **Restore when charging** is on. Hotspot is switched off like the others but never switched back on. The battery is checked every 15 minutes and immediately when Android reports it as low.
+
+### Notifications
+While a timer runs, an ongoing notification shows the live countdown with **+10 min** and **Cancel**. One minute before the timer ends you get a heads-up with the same actions (only for timers longer than a minute). When it ends, you get a short confirmation.
+
+## Permissions
+
+| Permission | Why it's needed |
+| --- | --- |
+| Bluetooth / Bluetooth Admin | Switch Bluetooth off and detect connected devices. |
+| Access / Change Wi-Fi State | Switch Wi-Fi off and detect the connected network. |
+| Access Network State | Detect whether Wi-Fi or mobile data is the active network. |
+| Wake Lock | Briefly wake the screen for the Quick Settings tap fallback. |
+| Receive Boot Completed | Restore schedules and timers after a reboot or update. |
+
+No location, contacts, phone-state, or internet permission is requested.
 
 ## Build
-- Android Studio: open the folder and run.
-- GitHub: every push to `main` builds a small R8-shrunk release APK and publishes it as a new
-  **Release** (Releases page, file `HexSnooze-vX.Y.N.apk`).
+
+**Android Studio:** open the folder and run.
+
+**Command line:**
+
+```bash
+gradle assembleRelease -PversionCode=<run number>
+```
+
+Every push to `main` builds an R8-shrunk release APK in GitHub Actions and publishes it as a new **Release**.
 
 ### Permanent signing key (recommended)
-Without a key, releases are signed with a temporary CI key, so each new release must be installed
-after uninstalling the old one. To keep updates working, create a key once and add 4 repository secrets
-(Settings, Secrets and variables, Actions):
+
+Without a key, releases are signed with a temporary CI key, so each new release must be installed after uninstalling the old one. Create a key once and add four repository secrets (**Settings → Secrets and variables → Actions**):
 
 ```bash
 keytool -genkeypair -v -keystore hexsnooze.jks -alias hexsnooze -keyalg RSA -keysize 2048 -validity 10000
 base64 -w0 hexsnooze.jks    # value for KEYSTORE_BASE64
 ```
-Secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS` (hexsnooze), `KEY_PASSWORD`. Back up the .jks file and never commit it.
 
-## Sleep mode
-Turn on **Sleep mode** and the timer will not cut your audio: when it ends, the app waits
-until music or video has stopped (two quiet checks 20 seconds apart, up to 60 minutes), then turns
-the target off.
+Secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS` (`hexsnooze`), `KEY_PASSWORD`. Back up the `.jks` file and never commit it.
 
-## Start when a device connects
-Switch on **Start when device connects** and choose a paired headphone or speaker. When it connects,
-the timer starts by itself using the minutes and target that were set when you chose the device
-(tap the row again to update them). A timer that is already running is not replaced.
+## Limitations
 
-## Idle auto-off
-Switch on **Idle auto-off** and pick how long a target may sit unused (5, 10, 15 or 30 minutes,
-default 10). Bluetooth turns off when it is on but no device is connected, Wi-Fi when it is on
-but not connected to a network, and Hotspot when it is on with no client connected. The check
-runs every 5 minutes and also resets when a device connects or disconnects.
-
-## Safety guards
-Safety guards are on by default. A turn-off is skipped (and retried every 5 minutes, for up to
-60 minutes) while you are in a call, while audio is playing, or when an alarm is due in the
-next 10 minutes (the alarm guard only blocks Bluetooth, which may play the alarm). When
-Sleep mode is on, the audio guard is skipped because Sleep mode already waits for audio to stop.
-
-## Turn back on
-Switch on **Turn back on** and pick a time (for example 07:00). After Hex Snooze turns Bluetooth,
-Wi-Fi or Mobile Data off, it turns it on again at the next occurrence of that time. Hotspot is not supported.
-
-## Warning
-One minute before the timer ends you get a heads-up notification with **+10 min** and **Cancel**
-(only for timers longer than a minute).
-
-## Stats
-At the top of **History & stats** you see how many turn-offs happened and roughly how long Bluetooth and
-Wi-Fi were kept off. It counts from the moment Hex Snooze turns them off until it turns them back on (or,
-if you switch them on yourself, until the last time the app saw them still off), so treat it as an estimate.
-
-## Widget
-Long-press the home screen, choose Widgets, and add **Hex Snooze**. It shows the target and minutes
-selected on Home; one tap starts the timer, and while it runs it shows a live countdown and one tap cancels.
-
-## History
-Settings, then **History**, lists the last 50 events (timer started, extended or cancelled, and what was
-turned off or on) so you can check that it worked overnight. **Clear** empties it.
-
-## Several targets at once
-Select more than one chip on Home (for example Bluetooth + Wi-Fi + Mobile Data) and one timer turns them all off.
-
-## Presets
-Set a target and minutes, tap **+ Save current**, and give it a name (for example "Sleep 45m").
-Tapping a preset chip starts that timer at once. Long-press a chip to delete it. Up to 8 presets.
-
-## Schedules (up to 4)
-Open **Schedules** in Settings and tap **Add** (up to 4). Tap a schedule to pick its time, the
-target(s) it turns off, and the days it runs (Mon-Fri, Weekend, individual days, or every day).
-Tap the switch on a row to turn that schedule on or off; long-press a row to delete it.
-Schedules are set up again after a reboot or update. An old single daily schedule is
-migrated to one schedule automatically.
-
-## Per-target timers
-Switch on **Per-target timers** in Settings and tap the row to set different minutes for
-Bluetooth, Wi-Fi, Hotspot and Mobile Data (default 30 each). When more than one target is selected on Home,
-Start begins one timer per target instead of one shared timer; the Home ring shows the
-earliest turn-off. With a single target, or with this switch off, the old shared timer is used.
-
-## Start when charging
-Switch on **Start timer when charging** and tap the row to set the minutes and targets
-(default 30 minutes, using the targets selected on Home at that time). Plugging the charger
-in starts that timer (unless one is already running); unplugging cancels only that
-charging-started timer, not a timer you started by hand.
-
-## Battery trigger
-Switch on **Battery trigger** and tap the row to pick a level (10, 15, 20, 25 or 30%,
-default 20%) and the targets (default Bluetooth + Wi-Fi). When the battery drops to or
-below that level, the targets that are on are turned off. When the battery recovers to
-10 points above the level, or when you plug the charger in and **Restore when charging**
-is on (default), the turned-off targets are turned back on. Hotspot is turned off like
-the others but never turned back on. The battery is checked every 15 minutes, and also
-right away when Android reports the battery as low. If a safety guard blocks the
-turn-off (for example you are in a call), it is not recorded and the next check tries again.
-
-## Notification
-While a timer runs, an ongoing notification shows the live countdown with **+10 min** and
-**Cancel** buttons. When it ends you get a short "Bluetooth turned off" notification.
-
-## Quick Settings tile
-Edit your Quick Settings tiles and add **Hex Snooze**. Tap it to start the last-used timer
-(default 30 min, same target), tap again to cancel. It shows the minutes left.
+- Because it targets API 28, the app **cannot be published on Google Play**. Sideloading and F-Droid are fine.
+- Phone brands name Quick Settings tiles differently (e.g. "Internet" on Pixel). If the fallback tap misses, type your tile name in the **Advanced** field in Settings.
+- Battery and idle checks run on a 15- / 5-minute poll, so under Doze they are best-effort rather than exact to the second.
+- Hotspot and Mobile Data state is read by reflection, which is device-dependent. When the state can't be read, the app skips the tap rather than risk switching the radio on.
 
 ## Contributing
-Open source under the MIT License. Issues and pull requests are welcome.
-Please keep it Java, dependency-free, and minimal.
+
+Open source under the MIT License. Issues and pull requests are welcome — please keep it Java, dependency-free, and minimal.
 
 ## License
-MIT, see [LICENSE](LICENSE).
 
-## Notes
-- Phone brands name Quick Settings tiles differently (for example "Internet" on Pixel).
-  If the fallback tap misses, type your tile name in the Advanced field.
-- Hotspot state has no public API, so it is read by reflection (`isWifiApEnabled` /
-  `getWifiApState`). Before tapping the tile the app checks the state: if the hotspot is
-  already off it is left alone and never tapped; if the state cannot be read, the tap is
-  skipped so it cannot turn the hotspot on by mistake. After a tap the app verifies the
-  state after about 1.5 seconds and retries the tap once if it is still on.
-- Mobile Data is the same story: its state is read by reflection (`isDataEnabled` /
-  `getDataEnabled`) and its direct toggle (`setDataEnabled`) needs the system-only
-  `MODIFY_PHONE_STATE` permission, which most phones refuse. When the direct call is
-  refused, Hex Snooze falls back to tapping the Quick Settings tile (so the
-  accessibility service must be on for Mobile Data, like Hotspot). If the state cannot
-  be read, the tap is skipped so it cannot turn mobile data on by mistake.
-- Because it targets API 28, the app cannot be published on Google Play. Sideloading and F-Droid are fine.
-- If a direct call is refused by your phone, the app falls back to the accessibility method.
+MIT — see [LICENSE](LICENSE).
