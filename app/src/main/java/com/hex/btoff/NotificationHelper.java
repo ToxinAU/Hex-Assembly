@@ -106,6 +106,7 @@ public final class NotificationHelper {
     }
 
     public static void showDone(Context c, String text) {
+        HistoryStore.add(c, text);
         Notification n = new Notification.Builder(c, CH_DONE)
                 .setSmallIcon(R.drawable.ic_tile)
                 .setContentTitle("Hex Snooze")

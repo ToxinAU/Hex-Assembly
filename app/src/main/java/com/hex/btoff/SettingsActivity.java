@@ -39,6 +39,7 @@ public class SettingsActivity extends Activity {
     private TextView backSub;
     private TextView autoSub;
     private TextView accSub;
+    private TextView histSub;
     private Switch autoSwitch;
 
     @Override
@@ -168,6 +169,12 @@ public class SettingsActivity extends Activity {
         });
         add(content, row("Start when device connects", autoSub, autoSwitch,
                 v -> chooseAutoDevice(false)), 8);
+
+        // History
+        add(content, label("Activity", 13, R.color.text_secondary), 20);
+        histSub = sub("");
+        add(content, row("History", histSub, null, v ->
+                startActivity(new Intent(this, HistoryActivity.class))), 8);
 
         // Advanced
         add(content, label("Advanced", 13, R.color.text_secondary), 20);
@@ -325,6 +332,9 @@ public class SettingsActivity extends Activity {
                 ? "Tap to choose a paired device"
                 : an + " \u00b7 " + prefs.getLong("auto_minutes", 30) + " min \u00b7 "
                         + Targets.name(prefs.getInt("auto_targets", Targets.BLUETOOTH)));
+
+        int events = HistoryStore.load(this).size();
+        histSub.setText(events == 0 ? "No events yet" : events + " recent events");
 
         accSub.setText(isServiceEnabled() ? "On" : "Off \u00b7 needed for Hotspot");
     }

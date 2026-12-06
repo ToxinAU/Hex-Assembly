@@ -50,6 +50,8 @@ public final class TimerHelper {
         scheduleWarn(c, triggerAt);
         NotificationHelper.cancelWarning(c);
         NotificationHelper.showRunning(c);
+        HistoryStore.add(c, "Timer started: " + minutes + " min, "
+                + Targets.name(Targets.norm(target)));
     }
 
     /** Adds time to a running timer. */
@@ -67,9 +69,11 @@ public final class TimerHelper {
         scheduleWarn(c, newT);
         NotificationHelper.cancelWarning(c);
         NotificationHelper.showRunning(c);
+        HistoryStore.add(c, "Timer extended by " + minutes + " min");
     }
 
     public static void cancel(Context c) {
+        if (triggerAt(c) > 0 || isWaiting(c)) HistoryStore.add(c, "Timer cancelled");
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         am.cancel(pending(c));
         am.cancel(pendingWarn(c));

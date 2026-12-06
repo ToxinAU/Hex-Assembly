@@ -54,6 +54,10 @@ Wi-Fi off, it turns it on again at the next occurrence of that time. Hotspot is 
 One minute before the timer ends you get a heads-up notification with **+10 min** and **Cancel**
 (only for timers longer than a minute).
 
+## History
+Settings, then **History**, lists the last 50 events (timer started, extended or cancelled, and what was
+turned off or on) so you can check that it worked overnight. **Clear** empties it.
+
 ## Several targets at once
 Select more than one chip on Home (for example Bluetooth + Wi-Fi) and one timer turns them all off.
 
