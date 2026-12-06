@@ -36,7 +36,7 @@ public final class PresetStore {
             if (f.length < 3) continue;
             try {
                 int target = Integer.parseInt(f[2]);
-                if (target < 1 || target > 7) continue;
+                if (target < 1 || target > 15) continue;
                 list.add(new Preset(f[0], Long.parseLong(f[1]), target));
             } catch (NumberFormatException ignored) { }
         }

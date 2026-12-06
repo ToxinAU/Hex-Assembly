@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
@@ -140,7 +141,7 @@ public class MainActivity extends Activity {
         bannerRow.setGravity(Gravity.CENTER_VERTICAL);
         bannerRow.setBackground(shape(color(R.color.surface), 14));
         bannerRow.setPadding(dp(16), dp(12), dp(16), dp(12));
-        bannerRow.addView(label("Hotspot needs the accessibility service", 14,
+        bannerRow.addView(label("Hotspot / Mobile Data need the accessibility service", 14,
                 R.color.text_secondary, "sans-serif"),
                 new LinearLayout.LayoutParams(0, wrap, 1f));
         TextView enable = label("Enable", 14, R.color.accent, "sans-serif-medium");
@@ -183,7 +184,9 @@ public class MainActivity extends Activity {
             t.setText(Targets.NAMES[i]);
             t.setTextSize(14);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(10), 0, dp(10));
+            t.setSingleLine(true);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setPadding(dp(4), dp(10), dp(4), dp(10));
             t.setOnClickListener(v -> {
                 int next = sel ^ bit;
                 if (next == 0) return; // keep at least one
@@ -402,7 +405,8 @@ public class MainActivity extends Activity {
                 ? shape(color(R.color.surface), 16)
                 : shape(color(R.color.accent), 16));
 
-        banner.setVisibility(Targets.has(sel, Targets.HOTSPOT) && !isServiceEnabled()
+        banner.setVisibility((Targets.has(sel, Targets.HOTSPOT)
+                || Targets.has(sel, Targets.MOBILE_DATA)) && !isServiceEnabled()
                 ? View.VISIBLE : View.GONE);
     }
 }

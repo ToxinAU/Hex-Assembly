@@ -10,7 +10,7 @@ import android.net.wifi.WifiManager;
 
 import java.util.Calendar;
 
-/** Optionally turns Bluetooth or Wi-Fi back on at a set time of day after Hex Snooze turned it off. */
+/** Optionally turns Bluetooth, Wi-Fi or Mobile Data back on at a set time of day after Hex Snooze turned it off. */
 public final class BackOnHelper {
 
     private static SharedPreferences prefs(Context c) {
@@ -26,7 +26,7 @@ public final class BackOnHelper {
     /** Called after a successful turn-off. Hotspot is not supported. */
     public static void scheduleIfEnabled(Context c, int mask) {
         SharedPreferences p = prefs(c);
-        mask &= Targets.BLUETOOTH | Targets.WIFI;
+        mask &= Targets.BLUETOOTH | Targets.WIFI | Targets.MOBILE_DATA;
         if (!p.getBoolean("back_on", false) || mask == 0) return;
 
         Calendar cal = Calendar.getInstance();
@@ -77,6 +77,16 @@ public final class BackOnHelper {
             if (Targets.has(mask, Targets.WIFI)) {
                 WifiManager w = (WifiManager) c.getSystemService(Context.WIFI_SERVICE);
                 if (w != null && !w.isWifiEnabled() && w.setWifiEnabled(true)) on |= Targets.WIFI;
+            }
+            if (Targets.has(mask, Targets.MOBILE_DATA)) {
+                // Best-effort: most phones refuse the direct call, in which case
+                // the data simply stays off (no tile tap from here).
+                Boolean ok = MobileDataHelper.setDataEnabled(c, true);
+                if (ok == Boolean.TRUE) on |= Targets.MOBILE_DATA;
+                else {
+                    Boolean nowOn = MobileDataHelper.isDataEnabled(c);
+                    if (nowOn == Boolean.TRUE) on |= Targets.MOBILE_DATA;
+                }
             }
         } catch (Throwable ignored) { }
         if (on != 0) {

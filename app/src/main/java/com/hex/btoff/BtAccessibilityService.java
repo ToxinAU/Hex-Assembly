@@ -46,6 +46,12 @@ public class BtAccessibilityService extends AccessibilityService {
                     .getSystemService(Context.WIFI_SERVICE);
             return w != null && w.isWifiEnabled();
         }
+        if (bit == Targets.MOBILE_DATA) {
+            // Mobile data: check the real state; unknown is treated as off
+            // (safe default: do not tap).
+            Boolean on = MobileDataHelper.isDataEnabled(getApplicationContext());
+            return on == Boolean.TRUE;
+        }
         // Hotspot: check the real state; unknown is treated as off (safe default: do not tap).
         Boolean on = HotspotHelper.isHotspotOn(getApplicationContext());
         return on == Boolean.TRUE;

@@ -55,8 +55,10 @@ public class IdleReceiver extends BroadcastReceiver {
                 checkBluetooth(app);
             } else if (bit == Targets.WIFI) {
                 checkTarget(app, bit, IdleHelper.isWifiUnused(app));
-            } else {
+            } else if (bit == Targets.HOTSPOT) {
                 checkHotspot(app);
+            } else {
+                checkMobileData(app);
             }
         }
     }
@@ -83,6 +85,18 @@ public class IdleReceiver extends BroadcastReceiver {
         }
         int clients = HotspotHelper.clientCount(app);
         checkTarget(app, Targets.HOTSPOT, clients == 0 || clients == -1);
+    }
+
+    private void checkMobileData(Context app) {
+        Boolean on = MobileDataHelper.isDataEnabled(app);
+        if (on != Boolean.TRUE) {
+            // Off or unknown: never turn off on an unknown state, just reset the clock.
+            IdleHelper.setIdleSince(app, Targets.MOBILE_DATA, 0);
+            return;
+        }
+        // Unused = data is on but cellular is not the active network
+        // (Wi-Fi is doing the work, or there is no active network at all).
+        checkTarget(app, Targets.MOBILE_DATA, !MobileDataHelper.isCellularActive(app));
     }
 
     /** Records idle_since while unused; turns the target off once it is old enough. */

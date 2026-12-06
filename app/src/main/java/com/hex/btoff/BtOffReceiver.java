@@ -36,7 +36,7 @@ public class BtOffReceiver extends BroadcastReceiver {
             target = prefs.getInt("sleep_targets", 0);
             custom = prefs.getString("sleep_custom", "");
         } else if (intent != null && intent.getIntExtra("pt_targets", 0) != 0) {
-            // 3. Per-target timer (requestCodes 11/12/13).
+            // 3. Per-target timer (requestCodes 11/12/13/14).
             target = intent.getIntExtra("pt_targets", 0);
             custom = prefs.getString("custom_label", "");
         } else {

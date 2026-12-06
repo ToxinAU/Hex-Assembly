@@ -13,5 +13,6 @@ public class BootReceiver extends BroadcastReceiver {
         ScheduleHelper.scheduleNext(app);
         BackOnHelper.restore(app);
         IdleHelper.schedule(app);
+        BatteryHelper.schedule(app);
     }
 }

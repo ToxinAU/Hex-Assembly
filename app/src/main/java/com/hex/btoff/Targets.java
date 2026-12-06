@@ -8,19 +8,21 @@ public final class Targets {
     public static final int BLUETOOTH = 1;
     public static final int WIFI = 2;
     public static final int HOTSPOT = 4;
+    public static final int MOBILE_DATA = 8;
 
-    public static final int[] BITS = {BLUETOOTH, WIFI, HOTSPOT};
-    public static final String[] NAMES = {"Bluetooth", "Wi-Fi", "Hotspot"};
+    public static final int[] BITS = {BLUETOOTH, WIFI, HOTSPOT, MOBILE_DATA};
+    public static final String[] NAMES = {"Bluetooth", "Wi-Fi", "Hotspot", "Mobile Data"};
 
     private static final String[][] LABELS = {
             {"Bluetooth"},
             {"Internet", "Wi-Fi", "Wi\u2011Fi", "WiFi"},
-            {"Hotspot", "Mobile Hotspot", "Mobile hotspot"}
+            {"Hotspot", "Mobile Hotspot", "Mobile hotspot"},
+            {"Mobile Data", "Mobile data", "Data"}
     };
 
     /** Keeps only valid bits; an empty set becomes Bluetooth. */
     public static int norm(int mask) {
-        mask &= 7;
+        mask &= 15;
         return mask == 0 ? BLUETOOTH : mask;
     }
 
@@ -40,7 +42,7 @@ public final class Targets {
 
     /** Quick Settings tile names to look for, for a single bit. */
     public static String[] labels(int bit, String custom) {
-        int idx = bit == WIFI ? 1 : bit == HOTSPOT ? 2 : 0;
+        int idx = bit == WIFI ? 1 : bit == HOTSPOT ? 2 : bit == MOBILE_DATA ? 3 : 0;
         String[] base = LABELS[idx];
         if (custom == null || custom.trim().isEmpty()) return base;
         String[] out = new String[base.length + 1];

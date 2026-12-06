@@ -59,14 +59,16 @@ public final class TimerHelper {
                 + Targets.name(Targets.norm(target)));
     }
 
-    // ---------- per-target timers (requestCodes 11=BT, 12=Wi-Fi, 13=Hotspot) ----------
+    // ---------- per-target timers (requestCodes 11=BT, 12=Wi-Fi, 13=Hotspot, 14=Mobile Data) ----------
 
     public static int ptRequestCode(int bit) {
-        return bit == Targets.WIFI ? 12 : bit == Targets.HOTSPOT ? 13 : 11;
+        return bit == Targets.WIFI ? 12 : bit == Targets.HOTSPOT ? 13
+                : bit == Targets.MOBILE_DATA ? 14 : 11;
     }
 
-    private static String ptSuffix(int bit) {
-        return bit == Targets.WIFI ? "wifi" : bit == Targets.HOTSPOT ? "hotspot" : "bt";
+    public static String ptSuffix(int bit) {
+        return bit == Targets.WIFI ? "wifi" : bit == Targets.HOTSPOT ? "hotspot"
+                : bit == Targets.MOBILE_DATA ? "mobile" : "bt";
     }
 
     private static PendingIntent ptPending(Context c, int bit) {

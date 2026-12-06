@@ -44,6 +44,7 @@ public class SettingsActivity extends Activity {
     private TextView idleSub;
     private TextView perTargetSub;
     private TextView chargeSub;
+    private TextView batterySub;
     private Switch autoSwitch;
 
     @Override
@@ -202,6 +203,25 @@ public class SettingsActivity extends Activity {
         add(content, row("Start timer when charging", chargeSub, chargeSwitch,
                 v -> pickCharge()), 8);
 
+        batterySub = sub("");
+        Switch batterySwitch = new Switch(this);
+        batterySwitch.setChecked(prefs.getBoolean("battery_on", false));
+        batterySwitch.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean("battery_on", on).apply();
+            if (on) BatteryHelper.schedule(this);
+            else BatteryHelper.cancel(this);
+            refresh();
+        });
+        add(content, row("Battery trigger", batterySub, batterySwitch,
+                v -> pickBattery()), 8);
+
+        Switch restoreSwitch = new Switch(this);
+        restoreSwitch.setChecked(prefs.getBoolean("battery_restore_on_charge", true));
+        restoreSwitch.setOnCheckedChangeListener((b, on) ->
+                prefs.edit().putBoolean("battery_restore_on_charge", on).apply());
+        add(content, row("Restore when charging",
+                sub("Turn the radios back on when you plug in"), restoreSwitch, null), 8);
+
         // History
         add(content, label("Activity", 13, R.color.text_secondary), 20);
         histSub = sub("");
@@ -334,6 +354,35 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
+    private void pickBattery() {
+        final int[] options = {10, 15, 20, 25, 30};
+        final String[] names = {"10%", "15%", "20%", "25%", "30%"};
+        int current = prefs.getInt("battery_level", 20);
+        int checked = 2;
+        for (int i = 0; i < options.length; i++) {
+            if (options[i] == current) checked = i;
+        }
+        final int[] selected = {checked};
+        new AlertDialog.Builder(this)
+                .setTitle("Turn off below")
+                .setSingleChoiceItems(names, checked, (d, which) -> selected[0] = which)
+                .setPositiveButton("OK", (d, w) -> {
+                    prefs.edit().putInt("battery_level", options[selected[0]]).apply();
+                    chooseTargets(
+                            Targets.norm(prefs.getInt("battery_targets",
+                                    Targets.BLUETOOTH | Targets.WIFI)),
+                            mask -> {
+                                prefs.edit().putInt("battery_targets", mask).apply();
+                                if (prefs.getBoolean("battery_on", false)) {
+                                    BatteryHelper.schedule(this);
+                                }
+                                refresh();
+                            });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void pickPerTargetMinutes() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -358,10 +407,8 @@ public class SettingsActivity extends Activity {
                         try {
                             long m = Long.parseLong(inputs[i].getText().toString().trim());
                             if (m > 0) {
-                                String key = Targets.BITS[i] == Targets.WIFI ? "per_wifi_min"
-                                        : Targets.BITS[i] == Targets.HOTSPOT ? "per_hotspot_min"
-                                        : "per_bt_min";
-                                ed.putLong(key, m);
+                                ed.putLong("per_" + TimerHelper.ptSuffix(Targets.BITS[i])
+                                        + "_min", m);
                             }
                         } catch (NumberFormatException ignored) { }
                     }
@@ -431,7 +478,7 @@ public class SettingsActivity extends Activity {
 
         String bt = fmt(prefs.getInt("back_h", 7), prefs.getInt("back_m", 0));
         backSub.setText(prefs.getBoolean("back_on", false)
-                ? "Back on at " + bt + " (Bluetooth, Wi-Fi)"
+                ? "Back on at " + bt + " (Bluetooth, Wi-Fi, Mobile Data)"
                 : "Tap to set time (" + bt + ")");
 
         String an = prefs.getString("auto_name", "");
@@ -446,20 +493,33 @@ public class SettingsActivity extends Activity {
                                 Targets.BLUETOOTH | Targets.WIFI)))
                 : "Tap to set (" + prefs.getLong("idle_minutes", 10) + " min)");
 
-        perTargetSub.setText(prefs.getBoolean("per_target_on", false)
-                ? "Bluetooth " + TimerHelper.perTargetMinutes(this, Targets.BLUETOOTH)
-                        + "m \u00b7 Wi-Fi " + TimerHelper.perTargetMinutes(this, Targets.WIFI)
-                        + "m \u00b7 Hotspot " + TimerHelper.perTargetMinutes(this, Targets.HOTSPOT) + "m"
-                : "Tap to set minutes per target");
+        if (prefs.getBoolean("per_target_on", false)) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < Targets.BITS.length; i++) {
+                if (i > 0) sb.append(" \u00b7 ");
+                sb.append(Targets.NAMES[i]).append(" ")
+                        .append(TimerHelper.perTargetMinutes(this, Targets.BITS[i]))
+                        .append("m");
+            }
+            perTargetSub.setText(sb.toString());
+        } else {
+            perTargetSub.setText("Tap to set minutes per target");
+        }
 
         chargeSub.setText(prefs.getBoolean("charge_on", false)
                 ? prefs.getLong("charge_minutes", 30) + " min \u00b7 "
                         + Targets.name(Targets.norm(prefs.getInt("charge_targets", selTargets())))
                 : "Tap to set (" + prefs.getLong("charge_minutes", 30) + " min)");
 
+        batterySub.setText(prefs.getBoolean("battery_on", false)
+                ? "Off below " + prefs.getInt("battery_level", 20) + "% \u00b7 "
+                        + Targets.name(Targets.norm(prefs.getInt("battery_targets",
+                                Targets.BLUETOOTH | Targets.WIFI)))
+                : "Tap to set level (" + prefs.getInt("battery_level", 20) + "%)");
+
         int events = HistoryStore.load(this).size();
         histSub.setText(events == 0 ? "No events yet" : events + " recent events");
 
-        accSub.setText(isServiceEnabled() ? "On" : "Off \u00b7 needed for Hotspot");
+        accSub.setText(isServiceEnabled() ? "On" : "Off \u00b7 needed for Hotspot, Mobile Data");
     }
 }

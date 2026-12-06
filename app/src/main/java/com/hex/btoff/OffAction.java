@@ -31,7 +31,7 @@ public final class OffAction {
         int done = 0;
         int already = 0;
         int fallback = 0;
-        boolean hotspotUnknown = false;
+        int unknown = 0;
 
         for (int bit : Targets.BITS) {
             if (!Targets.has(mask, bit)) continue;
@@ -46,6 +46,19 @@ public final class OffAction {
                     if (w == null || !w.isWifiEnabled()) already |= bit;
                     else if (w.setWifiEnabled(false)) done |= bit;
                     else fallback |= bit;
+                } else if (bit == Targets.MOBILE_DATA) {
+                    // Mobile data: direct toggle needs a system-only permission on most
+                    // phones, so it usually fails and falls back to the tile tap.
+                    Boolean on = MobileDataHelper.isDataEnabled(app);
+                    if (on == Boolean.FALSE) {
+                        already |= bit; // already off: never fall through to the tile tap
+                    } else if (on == Boolean.TRUE) {
+                        Boolean ok = MobileDataHelper.setDataEnabled(app, false);
+                        if (ok == Boolean.TRUE) done |= bit;
+                        else fallback |= bit; // refused: tap the tile as before
+                    } else {
+                        unknown |= bit; // unknown: do not tap, it might turn it on
+                    }
                 } else {
                     // Hotspot: check the state first, never tap blindly.
                     Boolean on = HotspotHelper.isHotspotOn(app);
@@ -54,7 +67,7 @@ public final class OffAction {
                     } else if (on == Boolean.TRUE) {
                         fallback |= bit; // on: tap the tile as before
                     } else {
-                        hotspotUnknown = true; // unknown: do not tap, it might turn it on
+                        unknown |= bit; // unknown: do not tap, it might turn it on
                     }
                 }
             } catch (Throwable t) {
@@ -66,8 +79,11 @@ public final class OffAction {
         if (done != 0) parts.add(Targets.name(done) + " turned off");
         if (already != 0) parts.add(Targets.name(already) + " was already off");
         if (fallback != 0) parts.add("turning off " + Targets.name(fallback));
-        if (hotspotUnknown) {
-            parts.add("Hotspot state unknown \u2014 skipped tile tap so it won't turn on by mistake");
+        for (int bit : Targets.BITS) {
+            if (Targets.has(unknown, bit)) {
+                parts.add(Targets.name(bit)
+                        + " state unknown \u2014 skipped tile tap so it won't turn on by mistake");
+            }
         }
         if (!parts.isEmpty()) NotificationHelper.showDone(app, String.join("; ", parts));
 
